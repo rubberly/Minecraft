@@ -136,6 +136,7 @@ const opaque=v=>v!==undefined&&(v<PLANT||v===CHEST||v===OPENED);
 let seed=1234;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const heights=new Map(),snowy=new Set();
 const grow=([n,x,z,R,b,peaks,step])=>[n,Math.round(x*1.5),Math.round(z*1.5),Math.round(R*1.38),b,peaks.map(([px,pz,h,w])=>[Math.round(x*1.5+(px-x)*1.38),Math.round(z*1.5+(pz-z)*1.38),h*1.15,w*1.35]),step];
+const wider=([n,x,z,R,b,peaks,step])=>{const X=Math.round(x*1.55),Z=Math.round(z*1.55);return[n,X,Z,Math.round(R*1.6),b,peaks.map(([px,pz,h,w])=>[Math.round(X+(px-x)*1.6),Math.round(Z+(pz-z)*1.6),h*1.2,w*1.6]),step]};
 const ISLES=[ // name, x, z, radius, biome, peaks [x,z,height,width], tree spacing
   ['Home Island',0,0,46,'green',[[-22,-20,16,10],[24,-24,13,9],[28,18,9,8]],6],
   ['Frostpeak',84,-18,18,'snow',[[86,-20,11,8]],6],
@@ -155,15 +156,15 @@ const ISLES=[ // name, x, z, radius, biome, peaks [x,z,height,width], tree spaci
   ['Dune Sea',216,132,38,'desert',[[226,140,12,14],[202,118,8,9]],0],
   ['Mirror Isle',122,208,30,'cherry',[[130,214,9,10]],6],
   ['Ashfall',-206,-186,32,'volcano',[[-206,-186,22,14]],0],
-  ['West Watch',-262,62,14,'green',[],6],['East Watch',256,-52,16,'rock',[],7]]);
+  ['West Watch',-262,62,14,'green',[],6],['East Watch',256,-52,16,'rock',[],7]]).map(wider);
 function land([,cx,cz,R,biome,peaks]){
   const snow=biome==='snow',dry=biome==='desert',hot=biome==='volcano',rock=biome==='rock';
   for(let x=cx-R-5;x<=cx+R+5;x++)for(let z=cz-R-5;z<=cz+R+5;z++){
     const dx=x-cx,dz=z-cz,a=Math.atan2(dz,dx),d=Math.hypot(dx,dz),wob=Math.min(1,R/16),edge=R+(Math.sin(a*3+cx)*3+Math.sin(a*7)*1.5)*wob;if(d>edge)continue;
     const beach=d>edge-3;let h=0,crater=false;
     if(!beach){let m=Math.max(0,Math.sin(x*.17)*Math.cos(z*.14)*2.5+Math.sin((x+z)*.09)*1.2);
-      for(const [px,pz,tall,wide] of peaks){const q=(x-px)**2+(z-pz)**2;m+=tall*Math.exp(-q/(wide*wide))*(1+Math.sin(x*.7)*Math.sin(z*.6)*.08);if(hot&&q<20)crater=true}
-      h=Math.round(m*Math.min(1,(edge-3-d)/5));if(d<7&&!cx&&!cz)h=0;if(crater)h=Math.min(h,18)}
+      for(const [px,pz,tall,wide] of peaks){const q=(x-px)**2+(z-pz)**2;m+=tall*Math.exp(-q/(wide*wide))*(1+Math.sin(x*.7)*Math.sin(z*.6)*.08);if(hot&&q<45)crater=true}
+      h=Math.round(m*Math.min(1,(edge-3-d)/5));if(d<7&&!cx&&!cz)h=0;if(crater)h=Math.min(h,22)}
     const high=h>=10&&!dry&&!hot;
     heights.set(x+','+z,h);if(snow||high)snowy.add(x+','+z);
     const cap=crater?14:hot?(beach?7:11):dry||beach&&!snow?7:snow||high?8:rock?(h>=2?2:0):h>=7?2:0;
@@ -194,13 +195,13 @@ const SPAWN={x:0,z:3};
 for(let a=-3;a<=3;a++)for(let c=-3;c<=3;c++){world.set(key(SPAWN.x+a,0,SPAWN.z+c),16);for(let y=1;y<4;y++)world.delete(key(SPAWN.x+a,y,SPAWN.z+c));
   if(Math.abs(a)===3&&Math.abs(c)===3){world.set(key(a+SPAWN.x,1,c+SPAWN.z),10);world.set(key(a+SPAWN.x,2,c+SPAWN.z),17)}}
 const peakOf=(name,i,off=0)=>{const p=ISLES.find(q=>q[0]===name)[5][i];return[p[0]+off,p[1]+off]};
-const shardKeys=[peakOf('Home Island',0),peakOf('Home Island',1),[14,36],...['Frostpeak','Snowdrift','Cactus Sands','Tangle Jungle','Goldrock','Blossom Isle',"Giant's Ridge",'Great Pines','Old Growth','Dune Sea','Mirror Isle'].map(n=>peakOf(n,0)),peakOf('Ember Volcano',0,7),peakOf('Ashfall',0,7)].map(([x,z])=>{const h=heights.get(x+','+z)||0;for(let y=1;y<=3;y++)world.set(key(x,h+y,z),2);world.set(key(x,h+4,z),5);return key(x,h+4,z)});
+const shardKeys=[peakOf('Home Island',0),peakOf('Home Island',1),[22,58],...['Frostpeak','Snowdrift','Cactus Sands','Tangle Jungle','Goldrock','Blossom Isle',"Giant's Ridge",'Great Pines','Old Growth','Dune Sea','Mirror Isle'].map(n=>peakOf(n,0)),peakOf('Ember Volcano',0,8),peakOf('Ashfall',0,8)].map(([x,z])=>{const h=heights.get(x+','+z)||0;for(let y=1;y<=3;y++)world.set(key(x,h+y,z),2);world.set(key(x,h+4,z),5);return key(x,h+4,z)});
 
 // ---------- villages: a few houses each, one villager per house ----------
 const HOMES=[];
 function village(cx,cz,n,wall,roof){
   const shard=shardKeys.map(k=>k.split(',').map(Number)),spots=[];
-  for(let x=cx-36;x<=cx+36;x+=3)for(let z=cz-36;z<=cz+36;z+=3){
+  for(let x=cx-54;x<=cx+54;x+=3)for(let z=cz-54;z<=cz+54;z+=3){
     let lo=99,hi=-99;for(const a of[-5,0,5])for(const c of[-5,0,5]){const h=heights.get((x+a)+','+(z+c));lo=Math.min(lo,h===undefined?-99:h);hi=Math.max(hi,h===undefined?-99:h)}
     if(lo<0||hi>6||Math.hypot(x-SPAWN.x,z-SPAWN.z)<13||shard.some(p=>Math.hypot(x-p[0],z-p[2])<9))continue;
     spots.push([(hi-lo)*12+Math.hypot(x-cx,z-cz)+hash(x,z,90)*6,x,z])}
@@ -220,12 +221,12 @@ function house(x,z,dir,wall,roof){
   const sx=oz?1:0,sz=ox?1:0;set(-ox*2+sx*2,f+1,-oz*2+sz*2,24+(dir+2)%4);set(-ox+sx*2,f+1,-oz+sz*2,20+(dir+2)%4);set(-ox*2-sx*2,f+1,-oz*2-sz*2,17);set(ox*4+sx,f+1,oz*4+sz,null);set(ox*3+sx,f+3,oz*3+sz,17);
   HOMES.push({x,z,y:f+.5,door:[x+ox*5,z+oz*5],mob:null,wait:0});
 }
-village(0,8,6,16,11);
-for(const [n,q,wall,roof] of[['Far Meadow',4,16,11],['Dune Sea',4,7,16],['Great Pines',3,16,8],['Blossom Isle',3,16,13],['Old Growth',3,10,11],['Frostpeak',2,16,8]]){const i=ISLES.find(p=>p[0]===n);village(i[1],i[2],q,wall,roof)}
+village(0,8,10,16,11);
+for(const [n,q,wall,roof] of[['Far Meadow',6,16,11],['Dune Sea',6,7,16],['Great Pines',5,16,8],['Blossom Isle',5,16,13],['Old Growth',4,10,11],['Frostpeak',4,16,8],['Mirror Isle',4,16,13],['Cactus Sands',4,7,16]]){const i=ISLES.find(p=>p[0]===n);village(i[1],i[2],q,wall,roof)}
 
 // ---------- treasure chests: opened ones stay open for everyone ----------
 const chestSpots=[];
-ISLES.forEach(([n,cx,cz,R],i)=>{const want=n==='Home Island'?5:R>17?3:1;let made=0;
+ISLES.forEach(([n,cx,cz,R],i)=>{const want=n==='Home Island'?12:R>28?5:2;let made=0;
   for(let t=0;t<200&&made<want;t++){const a=hash(t,i,95)*6.283,d=(.25+hash(t,i,96)*.6)*(R-4),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d),h=heights.get(x+','+z);
     if(h===undefined||world.get(key(x,h,z))===undefined||world.has(key(x,h+2,z)))continue;const up=world.get(key(x,h+1,z));if(up!==undefined&&!isPlant(up))continue;
     if(Math.hypot(x-SPAWN.x,z-SPAWN.z)<10||HOMES.some(q=>Math.abs(q.x-x)<6&&Math.abs(q.z-z)<6)||chestSpots.some(q=>Math.hypot(q[0]-x,q[2]-z)<12))continue;
@@ -234,7 +235,9 @@ ISLES.forEach(([n,cx,cz,R],i)=>{const want=n==='Home Island'?5:R>17?3:1;let made
 // ---------- chunk meshes: hidden faces removed, corner shadows and tree shade baked in ----------
 const chunks=new Map(),CH=16,chunkOf=(x,z)=>Math.floor(x/CH)+','+Math.floor(z/CH),tops=new Map();
 function chunk(n){if(!chunks.has(n))chunks.set(n,{keys:new Set(),mesh:null,dirty:true,at:n.split(',').map(v=>v*CH+CH/2)});return chunks.get(n)}
-for(const [k,v] of world){const [x,y,z]=k.split(',').map(Number),c=x+','+z;chunk(chunkOf(x,z)).keys.add(k);if(opaque(v)&&y>(tops.has(c)?tops.get(c):-9))tops.set(c,y)}
+{ let col='',set,y0;
+  for(const [k,v] of world){const i=k.indexOf(','),j=k.lastIndexOf(','),c=k.slice(0,i)+k.slice(j);if(c!==col){col=c;set=chunk(chunkOf(+k.slice(0,i),+k.slice(j+1))).keys}
+    set.add(k);if(opaque(v)){const y=+k.slice(i+1,j);y0=tops.get(c);if(y0===undefined||y>y0)tops.set(c,y)}} }
 const FACES=[ // normal, brightness, tile slot, corners (counter-clockwise), corner uv
   [[1,0,0],.62,0,[[1,0,1],[1,0,0],[1,1,0],[1,1,1]],p=>[1-p[2],p[1]]],
   [[-1,0,0],.62,0,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],p=>[p[2],p[1]]],
@@ -442,7 +445,7 @@ function row(dt,f){
 }
 
 // ---------- map ----------
-const HALF=300;let mapBase=null,mapWait=0;
+const HALF=470;let mapBase=null,mapWait=0;
 function paintMap(){ // one pixel per block, lighter with height
   const c=document.createElement('canvas');c.width=c.height=HALF*2;const g=c.getContext('2d'),d=g.createImageData(HALF*2,HALF*2),tone={};
   TYPES.forEach(([, t],i)=>{if(i===BED||i>=PLANT)return;const n=t[1]||t[0];let a=[0,0,0];for(let k=0;k<64;k++)PAINT[n](k%8*2,(k>>3)*2).forEach((v,j)=>{if(j<3)a[j]+=v/64});tone[i]=a});
@@ -457,13 +460,13 @@ function marks(g,W,cx,cz,k,big){ // W canvas size, k pixels per block
   for(const q of shardKeys)if(world.get(q)===5){const p=q.split(',').map(Number);dot(p[0],p[2],'#4fe8e0',big?5:3)}
   for(const [x,y,z] of chestSpots)if(Math.hypot(x-P.x,z-P.z)<45&&world.get(key(x,y,z))===CHEST)dot(x,z,'#c9822b',big?4:3);
   dot(SPAWN.x,SPAWN.z,'#ffdf7a',big?5:3);for(const o of others.values())dot(o.position.x,o.position.z,'#ff7a3c',big?6:4);
-  if(big){g.font='700 17px monospace';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#111';g.fillStyle='#fff';for(const [n,x,z,R] of ISLES)if(R>17){g.strokeText(n,X(x),Z(z+R)+16);g.fillText(n,X(x),Z(z+R)+16)}
+  if(big){g.font='700 17px monospace';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#111';g.fillStyle='#fff';for(const [n,x,z,R] of ISLES)if(R>28){g.strokeText(n,X(x),Z(z+R)+16);g.fillText(n,X(x),Z(z+R)+16)}
     g.textAlign='left';[['#ffffff','You'],['#ff7a3c','Friend'],['#4fe8e0','Shard'],['#ffdf7a','Spawn'],['#c9822b','Chest nearby']].forEach(([c,t],i)=>{g.fillStyle='#111';g.fillRect(12+i*105,870,18,18);g.fillStyle=c;g.fillRect(14+i*105,872,14,14);g.fillStyle='#fff';g.strokeText(t,36+i*105,886);g.fillText(t,36+i*105,886)})}
   g.save();g.translate(X(P.x),Z(P.z));g.rotate(-P.yaw);const s=big?11:7;g.beginPath();g.moveTo(0,-s);g.lineTo(s*.75,s);g.lineTo(0,s*.5);g.lineTo(-s*.75,s);g.closePath();g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=2;g.fill();g.stroke();g.restore();
 }
 function drawMaps(dt){
   if((mapWait-=dt)>0)return;mapWait=.12;$('mini').style.top=$('mp').hidden?'8px':$('mp').offsetTop+$('mp').offsetHeight+8+'px';if(!mapBase){if(performance.now()-born<1500)return;paintMap()}
-  if($('mapbox').hidden)marks($('mini').getContext('2d'),132,P.x,P.z,1.1,false);else marks($('map').getContext('2d'),900,0,0,1.5,true);
+  if($('mapbox').hidden)marks($('mini').getContext('2d'),132,P.x,P.z,1.1,false);else marks($('map').getContext('2d'),900,0,0,900/HALF/2,true);
 }
 const born=performance.now();
 function toggleMap(){const b=$('mapbox');b.hidden=!b.hidden;mapWait=0;if(!b.hidden)scoped=false}
@@ -741,7 +744,7 @@ function change(list,remote){
   if(!remote)send({t:'edit',list});
 }
 // ---------- autosave: kept in this browser, only for your own world (never a friend's) ----------
-const SAVE='shardisles-save-3'; // change the number whenever the islands are generated differently
+const SAVE='shardisles-save-4',OLD_SAVE='shardisles-save-3'; // change the number whenever the islands are generated differently
 let loading=false,guest=false,lastSave='',saveIn=5,saveBroken=false;
 function save(){
   if(guest)return;
@@ -750,13 +753,17 @@ function save(){
   try{localStorage.setItem(SAVE,d);lastSave=d;saveBroken=false;$('saved').textContent='Saved';$('saved').style.opacity=1;setTimeout(()=>$('saved').style.opacity=0,900)}
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
 }
-function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&Array.isArray(d.list)&&Array.isArray(d.p)&&d.p.every(Number.isFinite)?d:null}catch(e){return null}}
+function readSave(){
+  const load=k=>{try{const d=JSON.parse(localStorage.getItem(k));return d&&Array.isArray(d.list)&&Array.isArray(d.p)&&d.p.every(Number.isFinite)?d:null}catch(e){return null}},d=load(SAVE);if(d)return d;
+  const old=load(OLD_SAVE);if(!old)return null; // made before the islands grew: keep the items, start on the new land
+  const beds=Array.isArray(old.inv)?Math.max(1,old.inv[BED]||0):1;if(Array.isArray(old.inv))old.inv[BED]=beds;return{...old,list:[],p:[SPAWN.x,.5,SPAWN.z,0,-.05],moved:true};
+}
 function swapWorld(list){clearMobs(true);const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
   const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
   pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i)))d.slots.forEach((v,i)=>SLOTS[i]=v);if(d.clock>=0)clock=d.clock%240;if(SLOTS.includes(d.sel))sel=d.sel;
-  boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;return true;
+  boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;return d.moved?'moved':true;
 }
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 let sure=0;
@@ -844,12 +851,12 @@ function start(){
 }
 $('host').onclick=()=>{
   if(!start())return;hosting=true;pvp=false;if(guest){guest=false;restore();hud();say('Back in your own world.')}$('pvp').hidden=false;$('pvp').textContent='Friendly fire: off';code=Math.random().toString(36).slice(2,7);net('Opening room…');
-  peer=new Peer('shardisles5-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
+  peer=new Peer('shardisles6-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
 };
 $('pvp').onclick=()=>{pvp=!pvp;$('pvp').textContent='Friendly fire: '+(pvp?'on':'off');send({t:'pvp',on:pvp})};
 $('join').onclick=()=>{
   const want=$('code').value.trim().toLowerCase();if(!want)return net('Type the room code first.');if(!start())return;hosting=false;pvp=false;$('pvp').hidden=true;net('Joining…');
-  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles5-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
+  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles6-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
 };
 let timeIn=0;
 function sync(dt){if(hosting&&(timeIn-=dt)<=0){timeIn=4;send({t:'time',clock})}
@@ -898,7 +905,7 @@ function frame(now){
   stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
-const welcome=restore();stream(900);hud();if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
+const welcome=restore();stream(900);hud();if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
 </script>
 </body>
 </html>
