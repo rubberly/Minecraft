@@ -184,6 +184,33 @@ for(let a=-3;a<=3;a++)for(let c=-3;c<=3;c++){world.set(key(SPAWN.x+a,0,SPAWN.z+c
 const peakOf=(name,i,off=0)=>{const p=ISLES.find(q=>q[0]===name)[5][i];return[p[0]+off,p[1]+off]};
 const shardKeys=[peakOf('Home Island',0),peakOf('Home Island',1),[14,36],...['Frostpeak','Snowdrift','Cactus Sands','Tangle Jungle','Goldrock','Blossom Isle',"Giant's Ridge",'Great Pines','Old Growth','Dune Sea','Mirror Isle'].map(n=>peakOf(n,0)),peakOf('Ember Volcano',0,7),peakOf('Ashfall',0,7)].map(([x,z])=>{const h=heights.get(x+','+z)||0;for(let y=1;y<=3;y++)world.set(key(x,h+y,z),2);world.set(key(x,h+4,z),5);return key(x,h+4,z)});
 
+// ---------- villages: a few houses each, one villager per house ----------
+const HOMES=[];
+function village(cx,cz,n,wall,roof){
+  const shard=shardKeys.map(k=>k.split(',').map(Number)),spots=[];
+  for(let x=cx-36;x<=cx+36;x+=3)for(let z=cz-36;z<=cz+36;z+=3){
+    let lo=99,hi=-99;for(const a of[-5,0,5])for(const c of[-5,0,5]){const h=heights.get((x+a)+','+(z+c));lo=Math.min(lo,h===undefined?-99:h);hi=Math.max(hi,h===undefined?-99:h)}
+    if(lo<0||hi>6||Math.hypot(x-SPAWN.x,z-SPAWN.z)<13||shard.some(p=>Math.hypot(x-p[0],z-p[2])<9))continue;
+    spots.push([(hi-lo)*12+Math.hypot(x-cx,z-cz)+hash(x,z,90)*6,x,z])}
+  spots.sort((a,b)=>a[0]-b[0]);let made=0;
+  for(const [,x,z] of spots){if(made>=n)break;if(HOMES.some(h=>Math.max(Math.abs(h.x-x),Math.abs(h.z-z))<13))continue;
+    const dx=cx-x,dz=cz-z;house(x,z,Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?2:0),wall,roof);made++}
+}
+function house(x,z,dir,wall,roof){
+  const f=heights.get(x+','+z),[ox,oz]=DIRS[dir],set=(a,y,c,v)=>v===null?world.delete(key(x+a,y,z+c)):world.set(key(x+a,y,z+c),v);
+  for(let a=-4;a<=4;a++)for(let c=-4;c<=4;c++){const m=Math.max(Math.abs(a),Math.abs(c)),g=heights.get((x+a)+','+(z+c));
+    for(let y=f+1;y<f+14;y++)set(a,y,c,null);
+    if(m<4){for(let y=(g===undefined?-2:g);y<f;y++)set(a,y,c,1);set(a,f,c,16)}
+    if(m===3)for(let y=f+1;y<=f+4;y++)set(a,y,c,Math.abs(a)===3&&Math.abs(c)===3?10:wall);
+    for(let i=0;i<=4;i++)if(m===4-i)set(a,f+5+i,c,roof);if(m<4)set(a,f+5,c,16)}
+  for(const [wx,wz] of DIRS)if(wx!==ox||wz!==oz)set(wx*3,f+2,wz*3,null);
+  for(let i=3;i<6;i++){for(let y=f+1;y<f+(i===3?3:4);y++)set(ox*i,y,oz*i,null);if(i>3)for(let y=-2;y<=f;y++)set(ox*i,y,oz*i,y===f?16:1)}
+  const sx=oz?1:0,sz=ox?1:0;set(-ox*2+sx*2,f+1,-oz*2+sz*2,24+(dir+2)%4);set(-ox+sx*2,f+1,-oz+sz*2,20+(dir+2)%4);set(-ox*2-sx*2,f+1,-oz*2-sz*2,17);set(ox*4+sx,f+1,oz*4+sz,null);set(ox*3+sx,f+3,oz*3+sz,17);
+  HOMES.push({x,z,y:f+.5,door:[x+ox*5,z+oz*5],mob:null,wait:0});
+}
+village(0,8,6,16,11);
+for(const [n,q,wall,roof] of[['Far Meadow',4,16,11],['Dune Sea',4,7,16],['Great Pines',3,16,8],['Blossom Isle',3,16,13],['Old Growth',3,10,11],['Frostpeak',2,16,8]]){const i=ISLES.find(p=>p[0]===n);village(i[1],i[2],q,wall,roof)}
+
 // ---------- chunk meshes: hidden faces removed, corner shadows and tree shade baked in ----------
 const chunks=new Map(),CH=16,chunkOf=(x,z)=>Math.floor(x/CH)+','+Math.floor(z/CH),tops=new Map();
 function chunk(n){if(!chunks.has(n))chunks.set(n,{keys:new Set(),mesh:null,dirty:true,at:n.split(',').map(v=>v*CH+CH/2)});return chunks.get(n)}
@@ -416,10 +443,20 @@ const crack=new THREE.Mesh(new THREE.BoxGeometry(1.006,1.006,1.006),new THREE.Me
 let gunHeld=0,scoped=false,trigger=false,cool=0,reloading=0,kick=0,pvp=false,lastShot=0;
 const ownerOf=o=>{while(o.parent!==scene)o=o.parent;return o};
 function hurtFoe(f,n,dx,dz){
-  f.hp-=n;f.red=.15;const b=f.body,l=Math.hypot(dx,dz)||1,x=b.x+dx/l*.5,z=b.z+dz/l*.5;if(!hits(x,b.y,z)&&footing(x,b.y,z)){b.x=x;b.z=z}if(b.ground)b.vy=3.5;
-  $('aim').className='hit';setTimeout(()=>$('aim').className='',90);
-  if(f.hp>0)return noise(.08,500,.25);
-  scene.remove(f);foes.splice(foes.indexOf(f),1);puff([b.x,b.y+1,b.z],()=>shade(0x7a4fc0,.6+Math.random()*.7),22);noise(.25,260,.4);say('You scattered a gloomling.');
+  $('aim').className='hit';setTimeout(()=>$('aim').className='',90);blink(f);
+  if(auth())return harm(f,n,dx,dz,null);
+  send({t:'mobhit',id:f.mid,n,dx,dz,by:peer.id});noise(.08,500,.25);
+}
+function harm(f,n,dx,dz,by){ // runs on the host
+  f.hp-=n;const b=f.body,l=Math.hypot(dx,dz)||1,x=b.x+dx/l*.5,z=b.z+dz/l*.5;if(!hits(x,b.y,z)&&footing(x,b.y,z)){b.x=x;b.z=z}if(b.ground)b.vy=3.5;
+  f.scare=5;f.from=[b.x-dx/l*4,b.z-dz/l*4];if(f.hp>0)return by||noise(.08,500,.25);
+  const m={t:'killed',by,k:f.mob,p:[b.x,b.y+.7,b.z]};if(f.mob==='villager'&&HOMES[f.v])HOMES[f.v].wait=performance.now()+120000;
+  dropMob(f);send(m);killed(m,by===null);
+}
+function killed(m,mine){
+  puff(m.p,()=>shade(TINT[m.k]||0xffffff,.65+Math.random()*.5),22,.6);noise(.25,260,.4*Math.max(0,1-Math.hypot(m.p[0]-P.x,m.p[2]-P.z)/60));if(!mine)return;
+  if(m.k==='gloomling')say('You scattered a gloomling.');else if(m.k==='villager')say('A villager is gone. Someone new will move in soon.');
+  else{const heal=hearts<5;hearts=Math.min(5,hearts+1);hud();say('You got food from the '+m.k+(heal?' and healed a heart.':'. Your hearts are already full.'))}
 }
 function zap(){
   ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0];if(!h)return false;
@@ -435,9 +472,9 @@ function shoot(){
   const block=aimed(true,g.range,dir),targets=pvp?[...foes,...others.values()]:foes;
   ray.far=block?block.d:g.range;ray.set(cam.position,dir);const h=ray.intersectObjects(targets,true)[0],far=h?h.distance:ray.far;
   const end=cam.position.clone().addScaledVector(dir,far),from=cam.localToWorld(new THREE.Vector3(scoped?0:.4,-.22,-1.3));
-  if(h){const o=ownerOf(h.object),head=h.point.y-o.position.y>1.38;
-    if(foes.includes(o))hurtFoe(o,g.dmg*(head?2:1),dir.x,dir.z);else for(const [id,a] of others)if(a===o){send({t:'hit',id,n:g.hurt});$('aim').className='hit';setTimeout(()=>$('aim').className='',90)}}
-  else if(block){if(block.t===9)light(block.p,.25);else puff(end.toArray(),()=>blockColor(block.t),6)}
+  if(h){const o=ownerOf(h.object);
+    if(foes.includes(o))hurtFoe(o,99,dir.x,dir.z);else for(const [id,a] of others)if(a===o){send({t:'hit',id,n:g.hurt});$('aim').className='hit';setTimeout(()=>$('aim').className='',90)}}
+  else if(block){if(block.t===9)light(block.p,.25);else breakBlock(block)}
   tracer(from,end);bang(sel,1);send({t:'shot',a:from.toArray(),b:end.toArray(),w:sel});
   P.pitch=Math.min(1.5,P.pitch+g.kick*(scoped?.5:1));P.yaw+=(Math.random()-.5)*g.kick*.5;
 }
@@ -486,11 +523,16 @@ function otherHalf(p,v){ // where the second block of a bed is
 }
 function dig(){
   const a=aimed();if(!a)return;if(a.t===9)return light(a.p,2.5);
+  breakBlock(a);
+}
+function breakBlock(a){ // used by hands and by guns
   const list=[[key(...a.p),null]],mate=otherHalf(a.p,a.t),above=key(a.p[0],a.p[1]+1,a.p[2]),up=world.get(above);
   if(mate)list.push([key(...mate),null]);if(up===18||up===19)list.push([above,null]);
-  puff(a.p,()=>blockColor(a.t),14,.8);noise(.12,a.t===2||a.t===3||a.t===11?900:600,.3);change(list);const g=TYPES[kind(a.t)][3];if(g>=0)inv[g]++;hud();
+  puff(a.p,()=>blockColor(a.t),14,.8);noise(.12,a.t===2||a.t===3||a.t===11?900:600,.3);change(list);
+  const g=TYPES[kind(a.t)][3];if(g>=0){inv[g]++;if(cells[g]){cells[g].textContent=inv[g];cells[g].parentNode.className=''}}
 }
 function place(){
+  if(!GUNS[sel]){ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0],w=h&&aimed(true);if(h&&!(w&&w.d<h.distance))return talk(ownerOf(h.object))}
   const a=aimed();if(a&&a.t>=20&&(!GUNS[sel]||isNight()))return sleep();
   if(GUNS[sel]){if(!(reloading>0))scoped=!scoped;return}
   swing=1;if(!a)return;
@@ -506,44 +548,123 @@ function place(){
   inv[sel]--;change(list);hud();noise(.08,420,.3);if(sel===BED)say('Bed placed. Right-click it at night to sleep until morning.');
 }
 const isNight=()=>Math.sin(clock/240*6.283)*3+.5<.3;
-function wake(text){clock=6;foes.forEach(f=>scene.remove(f));foes=[];$('zzz').style.opacity=1;setTimeout(()=>$('zzz').style.opacity=0,700);say(text)}
+function wake(text){clock=6;clearMobs(false);$('zzz').style.opacity=1;setTimeout(()=>$('zzz').style.opacity=0,700);say(text)}
 function sleep(){
   if(!isNight())return say('You can only sleep at night.');
   hearts=5;wake('You slept until morning and healed up.');send({t:'sleep'});hud();
 }
 
 // ---------- blocky people: used for gloomlings and for other players ----------
+const U=.05625,skins={},boxes={};
+const skinOf=(id,w,h,fn,glow)=>{if(!skins[id]){const map=pixelTexture(w,h,fn);skins[id]=new THREE.MeshLambertMaterial(glow?{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.45}:{map})}return skins[id]};
+function piece(g,w,h,d,m,x,y,z,drop){ // a box hanging from a joint, sizes in pixels
+  const n=w+','+h+','+d,j=new THREE.Group(),b=new THREE.Mesh(boxes[n]=boxes[n]||new THREE.BoxGeometry(w*U,h*U,d*U),m);b.position.y=drop*U;j.position.set(x*U,y*U,z*U);j.add(b);g.add(j);return j}
 function humanoid(o){
-  const g=new THREE.Group(),U=.05625,mat=(hex,s)=>new THREE.MeshLambertMaterial({map:pixelTexture(8,12,(x,y)=>grain(hex,x,y,s,.16))});
-  const face=new THREE.MeshLambertMaterial({map:pixelTexture(8,8,(x,y)=>y<2||y<3&&x%7===0?shade(o.hair,1):y===4&&(x===1||x===6)?shade(o.white||0xffffff,1):y===4&&(x===2||x===5)?shade(o.eye,1):y===6&&x>2&&x<5?shade(o.skin,.6):grain(o.skin,x,y,71,.08))});
-  const side=new THREE.MeshLambertMaterial({map:pixelTexture(8,8,(x,y)=>y<3?grain(o.hair,x,y,72,.2):grain(o.skin,x,y,73,.08))}),hair=mat(o.hair,74),skin=mat(o.skin,75),shirt=mat(o.shirt,76);
-  const limb=new THREE.MeshLambertMaterial({map:pixelTexture(4,12,(x,y)=>y<4?grain(o.shirt,x,y,77,.16):grain(o.skin,x,y,78,.1))}),leg=new THREE.MeshLambertMaterial({map:pixelTexture(4,12,(x,y)=>y>9?shade(o.shoe,1):grain(o.pants,x,y,79,.16))});
-  const part=(w,h,d,m,x,y,drop)=>{const j=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(w*U,h*U,d*U),m);b.position.y=drop*U;j.position.set(x*U,y*U,0);j.add(b);g.add(j);return j};
-  g.head=part(8,8,8,[side,side,hair,skin,side,face],0,24,4);part(8,12,4,shirt,0,18,0); // the face looks along -z
-  g.arms=[part(4,12,4,limb,-6,23,-5),part(4,12,4,limb,6,23,-5)];g.legs=[part(3.9,12,3.9,leg,-2,12,-6),part(3.9,12,3.9,leg,2,12,-6)];g.step=0;return g;
+  const g=new THREE.Group(),id=JSON.stringify(o),S=(n,w,h,fn)=>skinOf(id+n,w,h,fn,o.glow),mat=(n,hex,s)=>S(n,8,12,(x,y)=>grain(hex,x,y,s,.16));
+  const face=S('f',8,8,(x,y)=>y<2||y<3&&x%7===0?shade(o.hair,1):y===4&&(x===1||x===6)?shade(o.white||0xffffff,1):y===4&&(x===2||x===5)?shade(o.eye,1):y===6&&x>2&&x<5?shade(o.skin,.6):grain(o.skin,x,y,71,.08));
+  const side=S('s',8,8,(x,y)=>y<3?grain(o.hair,x,y,72,.2):grain(o.skin,x,y,73,.08)),hair=mat('h',o.hair,74),skin=mat('k',o.skin,75),shirt=mat('t',o.shirt,76);
+  const limb=S('l',4,12,(x,y)=>y<(o.sleeve||4)?grain(o.shirt,x,y,77,.16):grain(o.skin,x,y,78,.1)),leg=S('g',4,12,(x,y)=>y>9?shade(o.shoe,1):grain(o.pants,x,y,79,.16));
+  g.head=piece(g,8,8,8,[side,side,hair,skin,side,face],0,24,0,4);piece(g,8,12,4,shirt,0,18,0,0); // the face looks along -z
+  g.arms=[piece(g,4,12,4,limb,-6,23,0,-5),piece(g,4,12,4,limb,6,23,0,-5)];g.legs=[piece(g,3.9,12,3.9,leg,-2,12,0,-6),piece(g,3.9,12,3.9,leg,2,12,0,-6)];
+  if(o.hat){piece(g,2,4,2,skin,0,27,-5,0);const straw=mat('w',0xd9b65c,80);piece(g,13,1,13,straw,0,31.5,0,0);piece(g,8.6,4,8.6,straw,0,33,0,0);piece(g,8.4,9,4.4,mat('a',o.apron,81),0,9.5,0,0)}
+  g.step=0;return g;
+}
+const BEASTS={ // body size, body height, leg length, head size and place, colours
+  pig:{body:[10,8,16],y:10,leg:6,head:[8,8,8],at:[12,-11],col:0xee9f9c,face:0xee9f9c,foot:0xc97f7c},
+  cow:{body:[12,10,18],y:17,leg:12,head:[8,8,6],at:[20,-12],col:0x5a4032,face:0x5a4032,foot:0x3b2a20,spots:0xe8e4dc},
+  sheep:{body:[13,13,18],y:17,leg:11,head:[6,7,7],at:[21,-12],col:0xeeeeea,face:0xd9b9a0,foot:0xd9b9a0},
+  chicken:{body:[6,6,8],y:8,leg:5,head:[4,6,3],at:[13,-5],col:0xf6f6f2,face:0xf6f6f2,foot:0xe0a030}};
+function beast(kind){
+  const b=BEASTS[kind],g=new THREE.Group(),S=(n,w,h,fn)=>skinOf(kind+n,w,h,fn),[w,h,d]=b.body,[hw,hh,hd]=b.head;
+  const coat=S('c',16,12,(x,y)=>b.spots&&hash(x>>2,y>>2,83)>.6?grain(b.spots,x,y,84,.1):grain(b.col,x,y,85,kind==='sheep'?.22:.12)),foot=S('l',4,8,(x,y)=>y>5?shade(b.foot,.75):grain(kind==='chicken'?b.foot:b.spots||b.col,x,y,86,.1)),head=S('h',8,8,(x,y)=>grain(b.face,x,y,87,.1));
+  const face=S('f',8,8,(x,y)=>y===3&&(x===0||x===7)?shade(0xffffff,1):y===3&&(x===1||x===6)?shade(0x1c1c1c,1):b.spots&&(x===3||x===4)?shade(b.spots,1):kind==='sheep'&&y<2?shade(b.col,1):grain(b.face,x,y,88,.1));
+  piece(g,w,h,d,coat,0,b.y,0,0);g.head=piece(g,hw,hh,hd,[head,head,kind==='sheep'?coat:head,head,head,face],0,b.at[0],b.at[1],0);
+  const nose=(w,h,d,hex,x,y,z)=>{const m=piece(g,w,h,d,S('n'+hex,2,2,()=>shade(hex,1)),x,b.at[0]+y,b.at[1]-hd/2+z,0);return m};
+  if(kind==='pig')nose(4,3,1,0xd67f7f,0,-1,-.5);if(kind==='cow'){nose(5,3,1,0xcdb9ad,0,-2.5,-.5);nose(1.5,3,1.5,0xe6e0d0,-4,5,3);nose(1.5,3,1.5,0xe6e0d0,4,5,3)}
+  if(kind==='chicken'){nose(3,2,2,0xe0a030,0,0,-1);nose(1.6,2,1,0xd03030,0,-2,-.6);const l=[-1.5,1.5].map(x=>piece(g,1.2,b.leg,1.2,foot,x,b.leg,0,-b.leg/2));g.legs=l;g.arms=[piece(g,1,4,6,coat,-3.5,10,0,-2),piece(g,1,4,6,coat,3.5,10,0,-2)]}
+  else{const L=(x,z)=>piece(g,4,b.leg,4,foot,x,b.leg,z,-b.leg/2),x=w/2-2,z=d/2-3;g.legs=[L(-x,-z),L(x,-z)];g.arms=[L(-x,z),L(x,z)]}
+  g.step=0;return g;
 }
 function walk(g,dist,dt,reach){ // swing arms and legs by how far the body moved
   g.step+=dist*3.2;const speed=Math.min(1,dist/Math.max(dt,.001)/2);g.amp=(g.amp||0)+(speed-(g.amp||0))*Math.min(1,dt*10);const s=Math.sin(g.step)*.75*g.amp;
   g.legs[0].rotation.x=s;g.legs[1].rotation.x=-s;g.arms[0].rotation.x=(reach||0)-s*(reach?.35:1);g.arms[1].rotation.x=(reach||0)+s*(reach?.35:1);
 }
-function creature(){
-  for(let i=0;i<24;i++){ // only appear standing on real ground, never in the air or on water
-    const a=Math.random()*6.28,r=14+Math.random()*20,x=Math.round(P.x+Math.cos(a)*r),z=Math.round(P.z+Math.sin(a)*r),h=heights.get(x+','+z);
-    if(h===undefined||!solid(x,h,z)||hits(x,h+.5,z))continue;
-    const g=humanoid({skin:0x7a4fc0,hair:0x3a2068,shirt:0x573593,pants:0x35215f,shoe:0x24143f,eye:0x7dffea,white:0x7dffea});
-    g.hp=6;g.red=0;g.mats=[];g.traverse(m=>{if(m.isMesh)[].concat(m.material).forEach(q=>{q.emissive.set(0xffffff);q.emissiveMap=q.map;q.emissiveIntensity=.45;g.mats.push(q)})}); // visible in the dark
-    g.body={x,y:h+.5,z,vy:0,ground:true};g.position.set(x,h+.5,z);scene.add(g);foes.push(g);return g;
-  }
+const auth=()=>!(guest&&conns.length); // the host (or a lone player) runs every creature; guests just show them
+const HP={gloomling:6,villager:6,pig:4,cow:6,sheep:4,chicken:2},TINT={gloomling:0x7a4fc0,villager:0x9a6b45,pig:0xee9f9c,cow:0x5a4032,sheep:0xeeeeea,chicken:0xf6f6f2};
+const RED=new THREE.MeshBasicMaterial({color:0xff4040});
+let mobN=1;
+function makeMob(kind,v,id,x,y,z){
+  let g;if(kind==='gloomling')g=humanoid({skin:0x7a4fc0,hair:0x3a2068,shirt:0x573593,pants:0x35215f,shoe:0x24143f,eye:0x7dffea,white:0x7dffea,glow:1});
+  else if(kind==='villager')g=humanoid({skin:[0xc99a78,0x8f5f42,0xe0b592][v%3],hair:[0x4a2f1c,0x1f1a18,0x9a6a35][v%3],shirt:[0x7a5236,0x3f6b4f,0x4f5f8c,0x8a3f3f][v%4],pants:0x4b3a2c,shoe:0x2c211a,eye:0x3c6e3a,sleeve:9,hat:1,apron:[0xd8cfb8,0x5f8c70,0x7d8cc0][v%3]});
+  else g=beast(kind);
+  Object.assign(g,{mob:kind,v,mid:id,hp:HP[kind],red:0,rest:Math.random()*3,scare:0,body:{x,y,z,vy:0,ground:true}});g.position.set(x,y,z);scene.add(g);foes.push(g);return g;
 }
+function spawnMob(kind,v,x,y,z){while(foes.some(f=>f.mid===mobN))mobN++;return makeMob(kind,v,mobN++,x,y,z)}
+function dropMob(f){scene.remove(f);const i=foes.indexOf(f);if(i>=0)foes.splice(i,1)}
+function clearMobs(all){for(const f of foes.slice())if(all||f.mob==='gloomling')dropMob(f)}
+function blink(f){f.red=.15;f.traverse(m=>{if(m.isMesh&&m.material!==RED){m.skin=m.material;m.material=RED}})}
+function unblink(f){f.traverse(m=>{if(m.skin){m.material=m.skin;m.skin=null}})}
+const people=()=>[{id:null,x:P.x,y:P.y,z:P.z},...[...others].filter(([,g])=>g.to).map(([id,g])=>({id,x:g.to.x,y:g.to.y,z:g.to.z}))];
+const nearest=(b,list)=>list.reduce((m,p)=>{const d=Math.hypot(p.x-b.x,p.z-b.z);return d<m.d?{d,p}:m},{d:1e9,p:null});
+function standing(p,lo,hi){ // a random spot of real ground around a player, never in the air or on water
+  for(let i=0;i<24;i++){const a=Math.random()*6.28,r=lo+Math.random()*(hi-lo),x=Math.round(p.x+Math.cos(a)*r),z=Math.round(p.z+Math.sin(a)*r),h=heights.get(x+','+z);
+    if(h!==undefined&&solid(x,h,z)&&!hits(x,h+.5,z))return[x,h+.5,z,world.get(key(x,h,z))]}
+}
+function creature(p=P){const q=standing(p,14,34);return q&&spawnMob('gloomling',0,q[0],q[1],q[2])}
 const footing=(x,y,z)=>{for(let i=0;i<4;i++)if(solid(x,y-.4-i,z))return true;return false};
-function moveFoe(f,dt){
-  const b=f.body,dx=P.x-b.x,dz=P.z-b.z,len=Math.hypot(dx,dz)||1,ox=b.x,oz=b.z;let blocked=false;
-  if(len>.6){const v=2.1*dt,nx=b.x+dx/len*v,nz=b.z+dz/len*v;
+function stepMob(f,dt,tx,tz,speed){ // walk towards a point on the ground, hopping up single blocks
+  const b=f.body,dx=tx-b.x,dz=tz-b.z,len=Math.hypot(dx,dz)||1,ox=b.x,oz=b.z;let blocked=false;
+  if(speed&&len>.3){const v=speed*dt,nx=b.x+dx/len*v,nz=b.z+dz/len*v;
     if(hits(nx,b.y,b.z))blocked=true;else if(footing(nx,b.y,b.z))b.x=nx;
-    if(hits(b.x,b.y,nz))blocked=true;else if(footing(b.x,b.y,nz))b.z=nz}
+    if(hits(b.x,b.y,nz))blocked=true;else if(footing(b.x,b.y,nz))b.z=nz;f.rotation.y=Math.atan2(-dx,-dz)}
   if(blocked&&b.ground)b.vy=7.5;fall(b,dt);
-  f.position.set(b.x,b.y,b.z);f.rotation.y=Math.atan2(-dx,-dz);walk(f,Math.hypot(b.x-ox,b.z-oz),dt,1.25);
-  return len<1&&Math.abs(P.y-b.y)<1.6;
+  f.position.set(b.x,b.y,b.z);walk(f,Math.hypot(b.x-ox,b.z-oz),dt,f.mob==='gloomling'?1.25:0);return blocked;
+}
+function moveFoe(f,dt,p=P){stepMob(f,dt,p.x,p.z,Math.hypot(p.x-f.body.x,p.z-f.body.z)>.6?2.1:0);return Math.hypot(p.x-f.body.x,p.z-f.body.z)<1&&Math.abs(p.y-f.body.y)<1.6}
+function wander(f,dt){ // animals and villagers: stroll, pause, run from danger; villagers go home at night
+  const b=f.body,home=f.mob==='villager'?HOMES[f.v]:null;f.rest-=dt;
+  if(f.scare>0){f.scare-=dt;return stepMob(f,dt,b.x*2-f.from[0],b.z*2-f.from[1],4.2)}
+  if(home){const dx=b.x-home.x,dz=b.z-home.z,inside=Math.max(Math.abs(dx),Math.abs(dz))<3.4,atDoor=Math.hypot(b.x-home.door[0],b.z-home.door[1])<1;
+    if(isNight()){if(inside)return stepMob(f,dt,home.x,home.z,Math.hypot(dx,dz)>1?1.6:0);if(atDoor)f.enter=1;const t=f.enter?[home.x,home.z]:home.door;return stepMob(f,dt,t[0],t[1],2)}
+    f.enter=0;if(inside)return stepMob(f,dt,home.door[0],home.door[1],1.5)}
+  if(f.rest<=0){const c=home?[home.door[0],home.door[1]]:[b.x,b.z],a=Math.random()*6.28,r=3+Math.random()*(home?8:9);f.goal=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];f.rest=4+Math.random()*7}
+  const go=f.goal&&Math.hypot(f.goal[0]-b.x,f.goal[1]-b.z)>.7;stepMob(f,dt,go?f.goal[0]:0,go?f.goal[1]:0,go?1.4:0);
+}
+let spawnA=0,mobSend=0;
+function mobTick(dt){
+  for(const f of foes)if(f.red>0&&(f.red-=dt)<=0)unblink(f);
+  if(!auth()){for(const f of foes){if(!f.to)continue;const x=f.position.x,z=f.position.z,far=Math.hypot(f.to[0]-x,f.to[2]-z)>8,k=far?1:Math.min(1,dt*9);
+      f.position.lerp(new THREE.Vector3(f.to[0],f.to[1],f.to[2]),k);f.rotation.y=f.to[3];Object.assign(f.body,{x:f.position.x,y:f.position.y,z:f.position.z});walk(f,far?0:Math.hypot(f.position.x-x,f.position.z-z),dt,f.mob==='gloomling'?1.25:0)}return}
+  const all=people(),night=isNight();
+  if(night&&foes.filter(f=>f.mob==='gloomling').length<5+all.length*3&&(spawnIn-=dt)<=0){spawnIn=3.5;creature(all[Math.random()*all.length|0])}
+  if(!night)clearMobs(false);
+  if((spawnA-=dt)<=0){spawnA=.5;const p=all[Math.random()*all.length|0],beasts=foes.filter(f=>BEASTS[f.mob]);
+    if(beasts.length<30&&beasts.filter(f=>Math.hypot(f.body.x-p.x,f.body.z-p.z)<60).length<10){const q=standing(p,14,50),k=q&&(q[3]===7?['chicken']:q[3]===8?['sheep']:q[3]===0?['pig','cow','sheep','chicken']:null);
+      if(k)spawnMob(k[Math.random()*k.length|0],0,q[0],q[1],q[2])}
+    HOMES.forEach((h,i)=>{if(h.mob&&!foes.includes(h.mob))h.mob=null;if(h.mob||performance.now()<h.wait||nearest(h,all).d>70)return;
+      let y=h.y;for(let n=0;n<6&&hits(h.x,y,h.z);n++)y++;h.mob=spawnMob('villager',i,h.x,y,h.z)})}
+  for(const f of foes.slice()){
+    const {d,p}=nearest(f.body,all),b=f.body;
+    if(b.y<-3||d>(f.mob==='gloomling'?55:95)){dropMob(f);continue}
+    if(f.mob!=='gloomling'){wander(f,dt);continue}
+    if(!moveFoe(f,dt,p))continue;
+    if(p.id===null){if(hurt<=0){hurt=1.5;hurtMe(1,'A gloomling hit you! Hit it, shoot it, or build walls.');break}}
+    else if(!(f.bite>performance.now())){f.bite=performance.now()+1500;send({t:'bite',id:p.id})}
+  }
+  if(hosting&&conns.length&&(mobSend-=dt)<=0){mobSend=.12;send({t:'mobs',l:foes.map(f=>[f.mid,f.mob,f.v,+f.position.x.toFixed(2),+f.position.y.toFixed(2),+f.position.z.toFixed(2),+f.rotation.y.toFixed(2)])})}
+}
+function showMobs(l){ // guest: match the host's list
+  if(auth())return;const seen=new Set();
+  for(const [id,kind,v,x,y,z,yaw] of l){if(!HP[kind])continue;seen.add(id);const f=foes.find(q=>q.mid===id)||makeMob(kind,v,id,x,y,z);f.to=[x,y,z,yaw]}
+  for(const f of foes.slice())if(!seen.has(f.mid))dropMob(f);
+}
+const LINES=['Nice day for fishing.','Mind the gloomlings after dark!','I built this house myself.','Have you seen the volcano?','The shards glow at night, you know.'];
+const TRADES=[[10,5,9,2],[2,8,3,3],[1,8,4,6],[3,3,9,4],[7,6,10,6],[0,10,2,8]];
+function talk(f){
+  if(f.mob!=='villager'){say('The '+f.mob+' looks at you.');return}
+  const [a,n,b,m]=TRADES[f.v%TRADES.length],offer=n+' '+TYPES[a][0]+' for '+m+' '+TYPES[b][0];
+  if(f.ask>performance.now()){f.ask=0;if(inv[a]<n)return say('Villager: Come back when you have '+n+' '+TYPES[a][0]+'.');inv[a]-=n;inv[b]+=m;hud();noise(.1,1500,.25);return say('Villager: Deal! You traded '+offer+'.')}
+  f.ask=performance.now()+6000;say('Villager: '+LINES[f.v%LINES.length]+' I will trade you '+offer+'. Right-click again to accept.');
 }
 
 // ---------- day and night ----------
@@ -555,14 +676,7 @@ function world_time(dt){
   dome.material.uniforms.a.value.copy(ZENN).lerp(ZEN,light);dome.material.uniforms.b.value.copy(scene.background);
   for(const m of[MAT[0],MAT[2],cloudMat,sea.material])m.color.copy(DIM).lerp(WHITE,light);handMat.color.setScalar(.45+.55*light);arm.material.color.set(0xc68e6c).multiplyScalar(.45+.55*light);stars.material.opacity=1-light;
   const night=isNight();hurt-=dt;
-  if(night&&foes.length<8&&(spawnIn-=dt)<=0){spawnIn=3.5;creature()}
-  if(!night&&foes.length){foes.forEach(f=>scene.remove(f));foes=[]}
-  for(const f of foes.slice()){
-    if(f.red>0){f.red-=dt;const on=f.red>0;f.mats.forEach(q=>q.emissive.set(on?0xff3030:0xffffff).multiplyScalar(on?2:1))}
-    const touching=moveFoe(f,dt);
-    if(f.body.y<-3||Math.hypot(f.body.x-P.x,f.body.z-P.z)>55){scene.remove(f);foes.splice(foes.indexOf(f),1);continue}
-    if(touching&&hurt<=0){hurt=1.5;hurtMe(1,'A gloomling hit you! Hit it, shoot it, or build walls.');break}
-  }
+  mobTick(dt);
   const label=night?'Night':'Day';if(label!==lastLabel){lastLabel=label;hud();if(night)say('Night is falling. Gloomlings come out in the dark. Sleep in your bed to skip it.')}
 }
 let isleNow='Home Island';
@@ -594,7 +708,7 @@ function save(){
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
 }
 function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&Array.isArray(d.list)&&Array.isArray(d.p)&&d.p.every(Number.isFinite)?d:null}catch(e){return null}}
-function swapWorld(list){const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
+function swapWorld(list){clearMobs(true);const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
   const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
@@ -606,12 +720,12 @@ let sure=0;
 $('fresh').onclick=()=>{
   if(guest||conns.length)return say('You can only start a new world when you are playing alone.');
   if(performance.now()>sure){sure=performance.now()+4000;$('fresh').textContent='Erase it all?';setTimeout(()=>$('fresh').textContent='New world',4000);return say('This erases everything you built. Press the button again to do it.')}
-  sure=0;$('fresh').textContent='New world';swapWorld([]);inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=false;hearts=5;clock=20;foes.forEach(f=>scene.remove(f));foes=[];toSpawn();hud();save();say('A brand new world. Good luck!');
+  sure=0;$('fresh').textContent='New world';swapWorld([]);inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=false;hearts=5;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
 };
 function joinWorld(list){ // undo what I built alone, load the host's world, and start at the shared spawn
   if(!guest){save();guest=true} // keep my own world safe before loading theirs
   swapWorld(list);
-  foes.forEach(f=>scene.remove(f));foes=[];toSpawn();isleNow='Home Island';say('You joined at the shared spawn point. Your own world is saved for later.');
+  clearMobs(true);toSpawn();isleNow='Home Island';say('You joined at the shared spawn point. Your own world is saved for later.');
 }
 function light(p,time,remote){
   const k=key(...p);if(fuses.has(k))return;
@@ -631,11 +745,12 @@ function explode([x,y,z]){
 const flashes=[];
 function boom(p){
   const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffb347,transparent:true}));m.position.set(...p);scene.add(m);flashes.push({m,t:0});
+  if(auth())for(const f of foes.slice())if(Math.hypot(f.body.x-p[0],f.body.y+.7-p[1],f.body.z-p[2])<4.6)harm(f,99,f.body.x-p[0],f.body.z-p[2],'boom');
   const d=Math.hypot(P.x-p[0],P.y+1-p[1],P.z-p[2]);if(d<5){P.vy=9;hurtMe(d<3?2:1,'Boom! You were caught in the blast.')}
 }
 function hurtMe(n,text){
   hearts-=n;say(text);
-  if(hearts<=0){hearts=5;toSpawn();foes.forEach(o=>scene.remove(o));foes=[];say('You woke up back at the shared spawn point.')}hud();
+  if(hearts<=0){hearts=5;toSpawn();clearMobs(false);say('You woke up back at the shared spawn point.')}hud();
 }
 function effects(dt){
   tickFuses(dt);
@@ -658,6 +773,10 @@ function receive(m,c){
   if(m.t==='edit'){change(m.list,true);for(const [k,v] of m.list)if(v===null&&fuses.has(k)){scene.remove(fuses.get(k).m);fuses.delete(k)}}
   else if(m.t==='world'){joinWorld(m.list);if(m.clock!==undefined)clock=m.clock;pvp=!!m.pvp}
   else if(m.t==='shot'){const a=new THREE.Vector3(...m.a),d=a.distanceTo(cam.position);tracer(a,new THREE.Vector3(...m.b));bang(m.w,Math.max(0,1-d/160)**2)}
+  else if(m.t==='mobs')showMobs(m.l);
+  else if(m.t==='mobhit'){const f=auth()&&foes.find(q=>q.mid===m.id);if(f){blink(f);harm(f,+m.n||1,+m.dx||0,+m.dz||0,m.by)}}
+  else if(m.t==='killed'){const f=foes.find(q=>q.mid===m.id);if(f)dropMob(f);killed(m,!!peer&&m.by===peer.id)}
+  else if(m.t==='bite'){if(peer&&m.id===peer.id&&hurt<=0){hurt=1.2;hurtMe(1,'A gloomling hit you! Hit it, shoot it, or build walls.')}}
   else if(m.t==='pvp'){pvp=!!m.on;say('Friendly fire is '+(pvp?'on. Watch out!':'off.'))}
   else if(m.t==='hit'){const t=performance.now();if(pvp&&peer&&m.id===peer.id&&t-lastShot>250){lastShot=t;hurtMe(Math.min(3,m.n)||1,'A friend shot you!')}}
   else if(m.t==='time')clock=m.clock;
@@ -680,12 +799,12 @@ function start(){
 }
 $('host').onclick=()=>{
   if(!start())return;hosting=true;pvp=false;if(guest){guest=false;restore();hud();say('Back in your own world.')}$('pvp').hidden=false;$('pvp').textContent='Friendly fire: off';code=Math.random().toString(36).slice(2,7);net('Opening room…');
-  peer=new Peer('shardisles3-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
+  peer=new Peer('shardisles4-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
 };
 $('pvp').onclick=()=>{pvp=!pvp;$('pvp').textContent='Friendly fire: '+(pvp?'on':'off');send({t:'pvp',on:pvp})};
 $('join').onclick=()=>{
   const want=$('code').value.trim().toLowerCase();if(!want)return net('Type the room code first.');if(!start())return;hosting=false;pvp=false;$('pvp').hidden=true;net('Joining…');
-  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles3-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
+  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles4-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
 };
 let timeIn=0;
 function sync(dt){if(hosting&&(timeIn-=dt)<=0){timeIn=4;send({t:'time',clock})}
