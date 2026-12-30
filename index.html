@@ -43,7 +43,7 @@ button:hover{background:#7d88be}
 </head>
 <body>
 <div id="game"><div id="hud"><b id="stats"></b> <span id="saved"></span><div id="tip">Building the islands…</div></div><div id="aim"></div>
-<div id="mp"><label id="namebox">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="lookb">My look</button> <button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
+<div id="mp"><label id="namebox">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="lookb">My look</button> <button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="leave" hidden>Leave room</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
 <canvas id="mini" width="132" height="132" role="button" aria-label="Open the map"></canvas><div id="mapbox" hidden><div>World map · M to close</div><canvas id="map" width="900" height="900"></canvas></div><div id="scope" hidden></div><div id="bag" class="panel" hidden><div role="dialog" aria-label="Bag and crafting"><button id="bagx" style="float:right">Close (E)</button><h2>Bag</h2><p>Click something to put it in the selected hotbar slot.</p><div id="items"></div><button id="cheatoff" hidden>Turn off cheat</button><h2>Crafting</h2><p id="bagmsg"></p><div id="recipes"></div></div></div><div id="lookp" class="panel" hidden><div role="dialog" aria-label="My look"><button id="lookx" style="float:right">Done</button><h2>My look</h2><p>Friends see you like this.</p><div id="lookbody"><canvas id="face" width="200" height="300"></canvas><div id="parts"></div></div><button id="dice">Surprise me</button></div></div>
 <div id="cheatp" class="panel" hidden><div role="dialog" aria-label="Turn on cheat"><h2>Turn on cheat?</h2><p>You found the secret! The cheat gives you infinite blocks of everything. You can turn it off again in your bag.</p><button id="cheaty">Turn on cheat</button><button id="cheatn">No thanks</button></div></div><div id="zzz"></div>
 <div id="bar"><div id="held"></div>
@@ -833,9 +833,11 @@ function change(list,remote){
 // ---------- autosave: kept in this browser, only for your own world (never a friend's) ----------
 const SAVE='shardisles-save-5',PAST='shardisles-save-4',OLD_SAVE='shardisles-save-3'; // change the number whenever the islands are generated differently
 let loading=false,guest=false,lastSave='',saveIn=5,saveBroken=false;
+const store=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}},stored=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const myThings=()=>({inv:cheat?realInv:inv,cheat,ammo,pick,armor,maxH,slots:SLOTS,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
 function save(){
-  if(guest)return;
-  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,inv:cheat?realInv:inv,cheat,ammo,pick,armor,maxH,slots:SLOTS,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
+  if(guest){if(ready&&room)store('shardisles-visit-'+room,JSON.stringify(myThings()));return} // in a friend's room only my own things are kept
+  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,...myThings()});
   if(d===lastSave)return;
   try{localStorage.setItem(SAVE,d);lastSave=d;saveBroken=false;$('saved').textContent='Saved';$('saved').style.opacity=1;setTimeout(()=>$('saved').style.opacity=0,900)}
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
@@ -850,22 +852,26 @@ function readSave(){
 }
 function swapWorld(list){clearMobs(true);const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
-  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;
+  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);return d.moved||true;
+}
+function wear(d){ // put back my items, hearts and place
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
-  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i)))d.slots.forEach((v,i)=>SLOTS[i]=v);if(d.clock>=0)clock=d.clock%240;if(SLOTS.includes(d.sel))sel=d.sel;
-  boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;cheat=!!d.cheat;realInv=cheat?inv.slice():null;return d.moved||true;
+  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i)))d.slots.forEach((v,i)=>SLOTS[i]=v);if(SLOTS.includes(d.sel))sel=d.sel;
+  boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;cheat=!!d.cheat;realInv=cheat?inv.slice():null;
 }
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 let sure=0;
 $('fresh').onclick=()=>{
   if(guest||conns.length)return say('You can only start a new world when you are playing alone.');
   if(performance.now()>sure){sure=performance.now()+4000;$('fresh').textContent='Erase it all?';setTimeout(()=>$('fresh').textContent='New world',4000);return say('This erases everything you built. Press the button again to do it.')}
-  sure=0;$('fresh').textContent='New world';swapWorld([]);cheat=false;realInv=null;inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=armor=false;maxH=hearts=5;START_SLOTS.forEach((v,i)=>SLOTS[i]=v);sel=0;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
+  sure=0;$('fresh').textContent='New world';store('shardisles-code',null);swapWorld([]);cheat=false;realInv=null;inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=armor=false;maxH=hearts=5;START_SLOTS.forEach((v,i)=>SLOTS[i]=v);sel=0;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
 };
 function joinWorld(list){ // undo what I built alone, load the host's world, and start at the shared spawn
   if(!guest){save();guest=true} // keep my own world safe before loading theirs
   swapWorld(list);
-  clearMobs(true);toSpawn();isleNow='Home Island';say('You joined at the shared spawn point. Your own world is saved for later.');
+  clearMobs(true);toSpawn();isleNow='Home Island';let d=null;try{d=JSON.parse(stored('shardisles-visit-'+room))}catch(e){}
+  if(d&&Array.isArray(d.p)&&d.p.length===5&&d.p.every(Number.isFinite)){wear(d);hud();say('Welcome back! You are where you left off, with your items.')}
+  else say('You joined at the shared spawn point. Your own world is saved for later.');
 }
 function light(p,time,remote){
   const k=key(...p);if(fuses.has(k))return;
@@ -910,9 +916,18 @@ function avatar(id){
   scene.add(g);others.set(id,g);return g;
 }
 function drop(id){const g=others.get(id);if(g){if(g.label)say(g.label+' left.');if(g.tag){g.tag.material.map.dispose();g.tag.material.dispose()}scene.remove(g);if(g.boat)scene.remove(g.boat)}others.delete(id)}
+const PART=500;
+function sendWorld(c){ // in small parts, because one huge message fails once a lot has been built
+  const list=[...edits],of=Math.max(1,Math.ceil(list.length/PART));for(let i=0;i<of;i++)c.send({t:'world',i,of,list:list.slice(i*PART,i*PART+PART),clock,pvp});
+}
+function takeWorld(m,c){
+  if(hosting||ready)return;if(m.i===0)parts=[];parts.push(...m.list);patience();
+  if(m.i<m.of-1)return net('Loading the world… '+Math.round((m.i+1)/m.of*100)+'%');
+  clearTimeout(slow);joinWorld(parts);parts=[];clock=m.clock;pvp=!!m.pvp;ready=true;conns.push(c);tries=0;store('shardisles-room',room);$('leave').hidden=false;net('Connected to room '+room+'!');
+}
 function receive(m,c){
+  if(m.t==='world')return takeWorld(m,c);if(!hosting&&!ready)return;
   if(m.t==='edit'){change(m.list,true);for(const [k,v] of m.list)if(v===null&&fuses.has(k)){scene.remove(fuses.get(k).m);fuses.delete(k)}}
-  else if(m.t==='world'){joinWorld(m.list);if(m.clock!==undefined)clock=m.clock;pvp=!!m.pvp}
   else if(m.t==='shot'){if(auth())alarm(m.a,m.b);const a=new THREE.Vector3(...m.a),d=a.distanceTo(cam.position);tracer(a,new THREE.Vector3(...m.b));bang(m.w,Math.max(0,1-d/160)**2)}
   else if(m.t==='mobs')showMobs(m.l);
   else if(m.t==='mobhit'){const f=auth()&&foes.find(q=>q.mid===m.id);if(f){blink(f);harm(f,+m.n||1,+m.dx||0,+m.dz||0,m.by)}}
@@ -926,27 +941,45 @@ function receive(m,c){
   else if(m.t==='boom')boom(m.p);
   else if(m.t==='pos'){const g=avatar(m.id);if(!g.to)g.position.set(m.x,m.y,m.z);g.to=m;g.seen=performance.now();dress(g,goodLook(m.k)||'2000000');setTag(g,cleanName(m.n)||'Friend')}
   else if(m.t==='bye')drop(m.id);
-  if(hosting&&m.t!=='world')send(m,c);
+  if(hosting)send(m,c);
 }
+let code='',room='',ready=false,parts=[],tries=0,again=0,slow=0;
 function wire(c){
-  c.on('open',()=>{conns.push(c);if(hosting){c.send({t:'world',list:[...edits],clock,pvp});net('Room code: '+code+' · '+conns.length+' friend(s) here')}else net('Connected!')});
-  c.on('data',m=>receive(m,c));
-  c.on('close',()=>{conns=conns.filter(o=>o!==c);if(hosting){drop(c.peer);send({t:'bye',id:c.peer});net('Room code: '+code+' · '+conns.length+' friend(s) here')}else{[...others.keys()].forEach(drop);net('The host left. Reload the page to go back to your own world.')}});
+  const line=peer;
+  c.on('open',()=>{if(line!==peer)return;if(hosting){conns.push(c);sendWorld(c);net('Room code: '+code+' · '+conns.length+' friend(s) here')}else net('Loading the world…')});
+  c.on('data',m=>{if(line===peer)receive(m,c)});
+  c.on('close',()=>{if(line!==peer)return;
+    if(hosting){conns=conns.filter(o=>o!==c);drop(c.peer);send({t:'bye',id:c.peer});return net('Room code: '+code+' · '+conns.length+' friend(s) here')}
+    if(ready){save();ready=false;tries=30}lost('The host left. Press Leave room to go back to your own world.')});
 }
-let code='';
 function start(){
   if(!window.Peer){net('Multiplayer could not load. Check your internet.');return false}
-  if(peer)peer.destroy();conns=[];[...others.keys()].forEach(drop);return true;
+  clearTimeout(again);clearTimeout(slow);const old=peer;peer=null;ready=false;if(old)old.destroy();conns=[];[...others.keys()].forEach(drop);return true;
 }
+function patience(){clearTimeout(slow);slow=setTimeout(()=>lost('Could not connect. Check the internet and press Join again.'),25000)}
+function lost(why){ // the way in failed or broke: keep trying for a while, then give up
+  if(!start())return;if(tries-->0){net('Trying to get back into room '+room+'…');again=setTimeout(()=>join(room,tries),4000)}else net(why);
+}
+function join(want,n){
+  if(guest)save();if(!start())return;room=want;tries=n;hosting=false;pvp=false;$('pvp').hidden=true;net('Joining room '+want+'…');patience();
+  const line=peer=new Peer();line.on('open',()=>{if(line===peer)wire(line.connect('shardisles8-'+want,{reliable:true}))});
+  line.on('error',e=>{if(line!==peer||ready)return;lost(e.type==='peer-unavailable'?'Room '+want+' is not open right now.'+(guest?' Press Leave room to go back to your own world.':' Ask your friend to press Host game, then press Join.'):'Connection problem: '+e.type)});
+}
+function goHome(){if(guest){save();ready=false;guest=false;restore();hud();say('Back in your own world.')}store('shardisles-room',null);$('leave').hidden=true}
+$('leave').onclick=()=>{goHome();if(start())net('Play with friends')};
+function openRoom(n){ // my room keeps the same code every time, so friends can always come back
+  const line=peer=new Peer('shardisles8-'+code);line.on('open',()=>{if(line===peer)net('Room code: '+code+' · share it with friends')});line.on('connection',c=>{if(line===peer)wire(c)});
+  line.on('disconnected',()=>setTimeout(()=>{if(line===peer&&!line.destroyed&&line.disconnected)line.reconnect()},2000));
+  line.on('error',e=>{if(line!==peer)return;if(e.type!=='unavailable-id')return net('Connection problem: '+e.type);
+    peer=null;line.destroy();if(n<=0)newCode();else net('Opening room '+code+'…');again=setTimeout(()=>openRoom(n<=0?5:n-1),n<=0?0:2500)});
+}
+function newCode(){code=Math.random().toString(36).slice(2,7).padEnd(5,'0');store('shardisles-code',code)}
 $('host').onclick=()=>{
-  if(!start())return;hosting=true;pvp=false;if(guest){guest=false;restore();hud();say('Back in your own world.')}$('pvp').hidden=false;$('pvp').textContent='Friendly fire: off';code=Math.random().toString(36).slice(2,7);net('Opening room…');
-  peer=new Peer('shardisles7-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
+  goHome();if(!start())return;hosting=true;pvp=false;$('pvp').hidden=false;$('pvp').textContent='Friendly fire: off';
+  code=stored('shardisles-code')||'';if(!/^[a-z0-9]{5}$/.test(code))newCode();net('Opening room…');openRoom(5);
 };
 $('pvp').onclick=()=>{pvp=!pvp;$('pvp').textContent='Friendly fire: '+(pvp?'on':'off');send({t:'pvp',on:pvp})};
-$('join').onclick=()=>{
-  const want=$('code').value.trim().toLowerCase();if(!want)return net('Type the room code first.');if(!start())return;hosting=false;pvp=false;$('pvp').hidden=true;net('Joining…');
-  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles7-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
-};
+$('join').onclick=()=>{const want=$('code').value.trim().toLowerCase();if(!want)return net('Type the room code first.');join(want,0)};
 let timeIn=0;
 // ---------- names ----------
 const cleanName=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g,'').trim().slice(0,12);
@@ -1030,7 +1063,8 @@ function frame(now){
   stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);drawLook();if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);placeTags();sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
-const welcome=restore();whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
+const welcome=restore(),lastRoom=stored('shardisles-room');if(/^[a-z0-9]{1,8}$/.test(lastRoom||'')){$('code').value=lastRoom;setTimeout(()=>{if(!peer)join(lastRoom,4)},300)} // I was in a friend's room: go straight back
+whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
 </script>
 </body>
 </html>
