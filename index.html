@@ -29,16 +29,20 @@ button:hover{background:#7d88be}
 #aim.hit{background-color:#0ff8}
 #mini{position:absolute;right:8px;top:150px;width:132px;height:132px;padding:0;border:3px solid #111;background:#3f6fe0;pointer-events:auto;cursor:pointer}
 #mapbox{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;padding-bottom:70px;background:#0009;pointer-events:none;text-shadow:2px 2px 0 #222}#map{width:min(72vh,94vw);height:min(72vh,94vw);border:4px solid #111;background:#3f6fe0}
-#mapbox:not([hidden])~#bar :is(#craft,#held){visibility:hidden}
+#mapbox:not([hidden])~#bar #held{visibility:hidden}
+#bag{position:absolute;inset:0;z-index:3;background:#000a;display:grid;place-items:center;padding:10px;overflow:auto}#bag>div{width:min(660px,96vw);background:#c6c6c6;color:#2d2d2d;border:4px solid;border-color:#fff #555 #555 #fff;padding:12px}
+#bag h2{font-size:17px;margin:0 0 6px}#bag p{margin:0 0 8px;font-weight:400;font-size:13px}#bag h2~h2{margin-top:14px}#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
+#items button{position:relative;aspect-ratio:1;padding:0;box-shadow:none;background:#8b8b8b;border:3px solid;border-color:#373737 #fff #fff #373737}#items button:hover{background:#b5b9d6}#items button[aria-pressed=true]{outline:3px solid #fff;z-index:1}#items img{width:88%;height:88%}#items span{position:absolute;right:2px;bottom:0}#items .none{opacity:.45}
+#recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:6px}#recipes button{display:flex;align-items:center;gap:8px;text-align:left;padding:7px 10px;min-height:52px;line-height:1.25;background:#5f7f4a}#recipes button[disabled]{background:#8b8b8b;color:#ddd;cursor:default}#recipes img{width:36px;height:36px}#recipes small{display:block;font-weight:400}#bagmsg{min-height:18px}
 #saved{opacity:0;transition:opacity .6s;color:#b9ffb0;font-weight:400}
 #zzz{position:absolute;inset:0;background:#05051c;opacity:0;transition:opacity .5s;pointer-events:none}
 </style>
 </head>
 <body>
 <div id="game"><div id="hud"><b id="stats"></b> <span id="saved"></span><div id="tip">Building the islands…</div></div><div id="aim"></div>
-<div id="mp"><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="fresh">New world</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
-<canvas id="mini" width="132" height="132" role="button" aria-label="Open the map"></canvas><div id="mapbox" hidden><div>World map · M to close</div><canvas id="map" width="900" height="900"></canvas></div><div id="scope" hidden></div><div id="zzz"></div>
-<div id="bar"><div id="held"></div><button id="craft">Craft pickaxe: 6 Stone + 3 Gold Ore</button>
+<div id="mp"><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
+<canvas id="mini" width="132" height="132" role="button" aria-label="Open the map"></canvas><div id="mapbox" hidden><div>World map · M to close</div><canvas id="map" width="900" height="900"></canvas></div><div id="scope" hidden></div><div id="bag" hidden><div role="dialog" aria-label="Bag and crafting"><button id="bagx" style="float:right">Close (E)</button><h2>Bag</h2><p>Click something to put it in the selected hotbar slot.</p><div id="items"></div><h2>Crafting</h2><p id="bagmsg"></p><div id="recipes"></div></div></div><div id="zzz"></div>
+<div id="bar"><div id="held"></div>
 <div id="stack"><div id="hearts"></div><div id="blocks"></div></div>
 <div class="row touch"><button data-k="w" aria-label="Forward">▲</button><button data-k="s" aria-label="Back">▼</button><button data-k="a" aria-label="Left">◀</button><button data-k="d" aria-label="Right">▶</button><button data-k=" ">Jump</button><button id="brk">Break / shoot</button><button id="put">Place / aim</button><button id="rel">Reload</button><button id="boat">Boat</button><button id="mapb">Map</button><button data-k="shift">Run</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -84,6 +88,10 @@ const PAINT={
   bedHead:(x,y)=>x<1||x>14||y<1?shade(WOOD,.8):y<7?(x>1&&x<14&&y>1&&y<6?shade(0xffffff,1):shade(0xdadada,1)):y<9?shade(0xe9e9e9,1):grain(0xb62a2a,x,y,27,.14),
   bedFoot:(x,y)=>x<1||x>14||y>14?shade(WOOD,.8):grain(0xb62a2a,x,y,28,.14),
   bedSide:(x,y)=>y<11?grain(0xa12424,x,y,29,.12):planks(x,y+1),
+  chestSide:(x,y)=>x%15===0||y===0||y===15||y===5?shade(0x5a3a16,1):x>5&&x<10&&y>3&&y<9?shade(x>6&&x<9&&y>5&&y<8?0x8a6a10:0xf2cf4a,1):grain(0xa8702c,x>>2,y,91,.2),
+  chestTop:(x,y)=>x%15===0||y%15===0?shade(0x5a3a16,1):x===7||x===8?shade(0xf2cf4a,.9):grain(0xa8702c,x,y>>2,92,.2),
+  chestOpen:(x,y)=>x<2||y<2||x>13||y>13?shade(0x8a5a24,1):grain(0x2a1a0c,x,y,93,.3),
+  glass:(x,y)=>x%15===0||y%15===0?shade(0xe8f6fa,1):(x+y===9||x+y===10)&&x>2&&y>2?shade(0xffffff,1):[215,240,248,0],
   metal:(x,y)=>grain(0xffffff,x,y,30,.16),
   bedLeg:(x,y)=>shade(WOOD,.7),
 };
@@ -103,13 +111,17 @@ function pixelTexture(w,h,fn){const t=new THREE.CanvasTexture(picture(w,h,fn));t
 // name, [side, top, bottom] tiles, seconds to break, what you get
 const BED=12,PLANT=18,TYPES=[
   ['Grass',['grassSide','grassTop','dirt'],.5,0],['Dirt',['dirt'],.5,1],['Stone',['stone'],1.6,2],['Gold Ore',['gold'],1.4,3],['Ice',['ice'],.4,4],
-  ['Shard',['shard'],1,-1],['Leaves',['leaves'],.25,0],['Sand',['sand'],.4,7],['Snow',['snow'],.35,4],['TNT',['tntSide','tntTop','tntTop'],.2,9],
-  ['Wood',['logSide','logTop','logTop'],.9,10],['Basalt',['basalt'],1.6,2],['Bed',['bedSide'],.35,12],['Blossom',['blossom'],.25,0],['Magma',['magma'],1.4,3],
-  ['Cactus',['cactusSide','cactusTop','cactusTop'],.4,7],['Planks',['planks'],.8,10],['Lantern',['lantern'],.4,3],['Tall Grass',['tallgrass'],.05,-1],['Flower',['flower'],.05,-1]];
+  ['Shard',['shard'],1,-1],['Leaves',['leaves'],.25,6],['Sand',['sand'],.4,7],['Snow',['snow'],.35,8],['TNT',['tntSide','tntTop','tntTop'],.2,9],
+  ['Wood',['logSide','logTop','logTop'],.9,10],['Basalt',['basalt'],1.6,11],['Bed',['bedSide'],.35,12],['Blossom',['blossom'],.25,13],['Magma',['magma'],1.4,14],
+  ['Cactus',['cactusSide','cactusTop','cactusTop'],.4,15],['Planks',['planks'],.8,16],['Lantern',['lantern'],.4,17],['Tall Grass',['tallgrass'],.05,-1],['Flower',['flower'],.05,-1],
+  ['Treasure Chest',['chestSide','chestTop','planks'],.8,-1],['Open Chest',['chestSide','chestOpen','planks'],.6,16],['Glass',['glass'],.2,22]];
 const GLOW=new Set([5,14,17]);
-const kind=v=>v>=20?BED:v;                     // a bed is stored as 20-23 (foot) or 24-27 (head), by direction
+const isBed=v=>v>=20&&v<28,isPlant=v=>v===18||v===19,CHEST=28,OPENED=29,GLASS=30;
+const kind=v=>v>=28?v-8:v>=20?BED:v,codeOf=t=>t>=20?t+8:t; // 28 chest, 29 open chest, 30 glass in the world
+//                    // a bed is stored as 20-23 (foot) or 24-27 (head), by direction
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
 const world=new Map(),key=(x,y,z)=>x+','+y+','+z,SLOTS=[0,1,2,10,7,3,4,9,BED,30,31,32];
+const KEEP=[0,1,2,3,4,6,7,8,9,10,11,13,14,15,16,17,22,BED,30,31,32]; // everything that fits in the bag
 const inv=TYPES.map(()=>0),START={0:10,1:10,2:10,3:5,4:5,9:10,10:8,[BED]:1};Object.assign(inv,START);
 let sel=0,shards=0;
 // guns: damage to gloomlings, seconds between shots, magazine, reload time, spread from the hip and aimed, range, zoom, kick
@@ -117,8 +129,8 @@ const GUNS={
   30:{name:'Pistol',dmg:3,rate:.22,mag:12,load:1.1,wide:.02,tight:.006,range:90,fov:56,kick:.018,hurt:1},
   31:{name:'Rifle',dmg:2,rate:.1,mag:30,load:1.8,wide:.035,tight:.012,range:130,fov:44,kick:.011,hurt:1,auto:true},
   32:{name:'Sniper Rifle',dmg:12,rate:1.1,mag:5,load:2.6,wide:.07,tight:0,range:260,fov:11,kick:.06,hurt:3}};
-const ammo={30:12,31:30,32:5},nameOf=i=>GUNS[i]?GUNS[i].name:TYPES[i][0];
-const opaque=v=>v!==undefined&&v<PLANT;
+const START_SLOTS=[...SLOTS],ammo={30:12,31:30,32:5},nameOf=i=>GUNS[i]?GUNS[i].name:TYPES[i][0];
+const opaque=v=>v!==undefined&&(v<PLANT||v===CHEST||v===OPENED);
 
 // ---------- islands (built from a fixed seed, so every player gets the same world) ----------
 let seed=1234;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -211,6 +223,14 @@ function house(x,z,dir,wall,roof){
 village(0,8,6,16,11);
 for(const [n,q,wall,roof] of[['Far Meadow',4,16,11],['Dune Sea',4,7,16],['Great Pines',3,16,8],['Blossom Isle',3,16,13],['Old Growth',3,10,11],['Frostpeak',2,16,8]]){const i=ISLES.find(p=>p[0]===n);village(i[1],i[2],q,wall,roof)}
 
+// ---------- treasure chests: opened ones stay open for everyone ----------
+const chestSpots=[];
+ISLES.forEach(([n,cx,cz,R],i)=>{const want=n==='Home Island'?5:R>17?3:1;let made=0;
+  for(let t=0;t<200&&made<want;t++){const a=hash(t,i,95)*6.283,d=(.25+hash(t,i,96)*.6)*(R-4),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d),h=heights.get(x+','+z);
+    if(h===undefined||world.get(key(x,h,z))===undefined||world.has(key(x,h+2,z)))continue;const up=world.get(key(x,h+1,z));if(up!==undefined&&!isPlant(up))continue;
+    if(Math.hypot(x-SPAWN.x,z-SPAWN.z)<10||HOMES.some(q=>Math.abs(q.x-x)<6&&Math.abs(q.z-z)<6)||chestSpots.some(q=>Math.hypot(q[0]-x,q[2]-z)<12))continue;
+    world.set(key(x,h+1,z),CHEST);chestSpots.push([x,h+1,z]);made++}});
+
 // ---------- chunk meshes: hidden faces removed, corner shadows and tree shade baked in ----------
 const chunks=new Map(),CH=16,chunkOf=(x,z)=>Math.floor(x/CH)+','+Math.floor(z/CH),tops=new Map();
 function chunk(n){if(!chunks.has(n))chunks.set(n,{keys:new Set(),mesh:null,dirty:true,at:n.split(',').map(v=>v*CH+CH/2)});return chunks.get(n)}
@@ -233,9 +253,9 @@ const occupied=(x,y,z)=>opaque(world.get(key(x,y,z)));
 const inShade=(x,y,z)=>{const t=tops.get(x+','+z);return t!==undefined&&t>y};
 const AO=[.5,.68,.84,1];
 function cube(out,x,y,z,t){
-  const g=GLOW.has(t)?1:0;
+  const glass=t===GLASS-8,g=glass?2:GLOW.has(t)?1:0;
   for(const [n,b,slot,corners,uv] of FACES){
-    const q=[x+n[0],y+n[1],z+n[2]];if(q[1]<-2||occupied(...q))continue;
+    const q=[x+n[0],y+n[1],z+n[2]];if(q[1]<-2||occupied(...q)||glass&&world.get(key(...q))===GLASS)continue;
     const ax=n[0]?0:n[1]?1:2,u=(ax+1)%3,w=(ax+2)%3,l=corners.map(c=>{
       if(g)return 1;
       const a=q.slice(),d=q.slice(),e=q.slice();a[u]+=c[u]*2-1;d[w]+=c[w]*2-1;e[u]=a[u];e[w]=d[w];
@@ -268,7 +288,7 @@ function draw(c){
   if(c.mesh){scene.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}
   const out=newMesh();
   for(const k of c.keys){const [x,y,z]=k.split(',').map(Number),v=world.get(k);
-    if(v>=20)bedHalf(out,[x,y,z],v>=24,v%4,inShade(x,y,z)?.6:1);else if(v>=PLANT)plant(out,x,y,z,v);else cube(out,x,y,z,v)}
+    if(isBed(v))bedHalf(out,[x,y,z],v>=24,v%4,inShade(x,y,z)?.6:1);else if(isPlant(v))plant(out,x,y,z,v);else cube(out,x,y,z,kind(v))}
   if(out.pos.length){c.mesh=new THREE.Mesh(geometry(out),MAT);scene.add(c.mesh)}
 }
 const VIEW=255,distTo=c=>Math.hypot(c.at[0]-P.x,c.at[1]-P.z);
@@ -294,7 +314,7 @@ function itemGeometry(t){
 const ITEMS={},ICONS={},handMat=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true,transparent:true,fog:false});
 { const s=new THREE.Scene(),o=new THREE.OrthographicCamera(-.85,.85,.85,-.85,.1,20);o.position.set(4,3.4,4);o.lookAt(0,0,0);
   ren.setPixelRatio(1);ren.setSize(96,96,false);ren.setClearColor(0,0);
-  for(const t of SLOTS){ITEMS[t]=itemGeometry(t);const m=new THREE.Mesh(ITEMS[t],handMat);if(t===BED)m.scale.setScalar(.72);if(GUNS[t]){m.scale.setScalar(t===30?2:1.75);m.rotation.y=-.55}s.add(m);ren.render(s,o);
+  for(const t of KEEP){ITEMS[t]=itemGeometry(t);const m=new THREE.Mesh(ITEMS[t],handMat);if(t===BED)m.scale.setScalar(.72);if(GUNS[t]){m.scale.setScalar(t===30?2:1.75);m.rotation.y=-.55}s.add(m);ren.render(s,o);
     const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(ren.domElement,0,0);ICONS[t]=c.toDataURL();s.remove(m)} }
 size();
 const hand=new THREE.Group();cam.add(hand);let swing=0;
@@ -351,17 +371,30 @@ const cells={};
 function heldText(){const g=GUNS[sel];$('held').textContent=nameOf(sel)+(g?reloading>0?' · reloading…':' · '+ammo[sel]+'/'+g.mag+' · R to reload':'');if(g&&cells[sel])cells[sel].textContent=ammo[sel]}
 function hud(){
   if(gunHeld!==sel){gunHeld=sel;reloading=0;scoped=false;trigger=false}
-  $('stats').textContent='Shards '+shards+'/'+shardKeys.length+' · '+lastLabel+(pick?' · Pickaxe':'');$('craft').hidden=pick;
-  $('hearts').innerHTML=[0,1,2,3,4].map(i=>'<img alt="" src="'+(i<hearts?FULL:EMPTY)+'">').join('');heldText();
-  $('blocks').textContent='';SLOTS.forEach((i,j)=>{const n=GUNS[i]?ammo[i]:inv[i],b=document.createElement('button'),m=new Image(),s=document.createElement('span');m.src=ICONS[i];m.alt='';s.textContent=n||'';cells[i]=s;
+  $('stats').textContent='Shards '+shards+'/'+shardKeys.length+' · '+lastLabel+(pick?' · Pickaxe':'')+(armor?' · Armour':'');if(!$('bag').hidden)drawBag();
+  $('hearts').innerHTML=Array.from({length:maxH},(_,i)=>i).map(i=>'<img alt="" src="'+(i<hearts?FULL:EMPTY)+'">').join('');heldText();
+  $('blocks').textContent='';for(const i in cells)delete cells[i];SLOTS.forEach((i,j)=>{const n=GUNS[i]?ammo[i]:inv[i],b=document.createElement('button'),m=new Image(),s=document.createElement('span');m.src=ICONS[i];m.alt='';s.textContent=n||'';cells[i]=s;
     b.append(m,s);b.title='1234567890-='[j]+' '+nameOf(i);b.setAttribute('aria-label',nameOf(i)+', '+n);b.className=n||GUNS[i]?'':'none';b.setAttribute('aria-pressed',i===sel);b.onclick=()=>{sel=i;hud()};$('blocks').appendChild(b)});
 }
-const say=t=>$('tip').textContent=t;
+const say=t=>{$('tip').textContent=t;$('bagmsg').textContent=t};
+const RECIPES=[ // makes [item, count], needs
+  {out:[16,4],need:[[10,1]]},{out:[22,2],need:[[7,2]]},{out:[17,2],need:[[3,1],[10,1]]},{out:[BED,1],need:[[16,6]]},{out:[9,2],need:[[7,3],[3,2]]},
+  {name:'Pickaxe',icon:3,text:'Break blocks three times faster',need:[[2,6],[3,3]],has:()=>pick,make:()=>pick=true},
+  {name:'Gold Armour',icon:3,text:'Blocks every other hit',need:[[3,12]],has:()=>armor,make:()=>armor=true}];
+function drawBag(){
+  $('items').textContent='';for(const i of KEEP){const n=GUNS[i]?ammo[i]:inv[i],b=document.createElement('button'),m=new Image(),c=document.createElement('span');m.src=ICONS[i];m.alt='';c.textContent=n||'';b.append(m,c);b.className=n||GUNS[i]?'':'none';
+    b.title=nameOf(i);b.setAttribute('aria-label',nameOf(i)+', '+n);b.setAttribute('aria-pressed',i===sel);b.onclick=()=>{const at=SLOTS.indexOf(sel),was=SLOTS.indexOf(i);if(was>=0)SLOTS[was]=sel;SLOTS[at]=i;sel=i;hud();say(nameOf(i)+' is in slot '+'1234567890-='[at]+'.')};$('items').appendChild(b)}
+  $('recipes').textContent='';for(const q of RECIPES){const b=document.createElement('button'),m=new Image(),d=document.createElement('div'),t=document.createElement('small');m.src=ICONS[q.out?q.out[0]:q.icon];m.alt='';
+    const done=q.has&&q.has(),name=q.name||q.out[1]+' '+TYPES[q.out[0]][0];d.textContent=name+(q.text?': '+q.text.toLowerCase():'');t.textContent=done?'You have this':'Needs '+q.need.map(([i,n])=>n+' '+TYPES[i][0]+' (you have '+inv[i]+')').join(' + ');d.append(t);b.append(m,d);
+    b.disabled=done||q.need.some(([i,n])=>inv[i]<n);b.onclick=()=>{if(q.need.some(([i,n])=>inv[i]<n))return;q.need.forEach(([i,n])=>inv[i]-=n);if(q.out)inv[q.out[0]]+=q.out[1];else q.make();noise(.12,1200,.25);hud();say('You made '+name+'.')};$('recipes').appendChild(b)}
+}
+function toggleBag(){const b=$('bag');b.hidden=!b.hidden;if(b.hidden)return;$('mapbox').hidden=true;stopMining();scoped=false;for(const k in keys)keys[k]=false;if(document.pointerLockElement)document.exitPointerLock();$('bagmsg').textContent='';drawBag()}
+$('bagb').onclick=$('bagx').onclick=()=>{toggleBag();document.activeElement.blur()};
 
 // ---------- movement ----------
 const P={x:SPAWN.x,y:.5,z:SPAWN.z,vy:0,yaw:0,pitch:-.05,ground:false},keys={};
-const topOf=v=>v>=20?.0625:.5;
-function solid(x,y,z){const by=Math.round(y),v=world.get(key(Math.round(x),by,Math.round(z)));return v!==undefined&&(v<PLANT||v>=20&&y<by+topOf(v))}
+const topOf=v=>isBed(v)?.0625:.5;
+function solid(x,y,z){const by=Math.round(y),v=world.get(key(Math.round(x),by,Math.round(z)));return v!==undefined&&!isPlant(v)&&(!isBed(v)||y<by+topOf(v))}
 function hits(x,y,z){for(const dx of[-.3,.3])for(const dz of[-.3,.3])for(const dy of[.01,.9,1.7])if(solid(x+dx,y+dy,z+dz))return true;return false}
 function fall(o,dt){
   o.vy=Math.max(-28,o.vy-20*dt);const ny=o.y+o.vy*dt;o.ground=false;
@@ -378,7 +411,7 @@ function aimed(ignorePlants,max=6,dir){ // walk the ray cell by cell, testing th
   for(let i=0;i<max*4;i++){
     const t=world.get(key(...c));let near=-1e9,far=1e9,out=0;
     const slab=top=>{near=-1e9;far=1e9;for(let a=0;a<3;a++){const s=v[a]||1e-9,p=(c[a]-.5-o[a])/s,q=(c[a]+(a===1?top:.5)-o[a])/s;if(Math.min(p,q)>near){near=Math.min(p,q);out=a}far=Math.min(far,Math.max(p,q))}return near<=far&&far>=0};
-    if(t!==undefined&&!(ignorePlants&&kind(t)>=PLANT)&&slab(topOf(t))){if(near>max)return;const n=[0,0,0];n[out]=v[out]>0?-1:1;return{p:c,t,d:Math.max(0,near),n}}
+    if(t!==undefined&&!(ignorePlants&&isPlant(t))&&slab(topOf(t))){if(near>max)return;const n=[0,0,0];n[out]=v[out]>0?-1:1;return{p:c,t,d:Math.max(0,near),n}}
     let step=0,best=1e9;for(let a=0;a<3;a++){const q=(c[a]+(v[a]>0?.5:-.5)-o[a])/(v[a]||1e-9);if(v[a]&&q<best){best=q;step=a}}
     if(best>max)return;c[step]+=v[step]>0?1:-1;
   }
@@ -422,9 +455,10 @@ function marks(g,W,cx,cz,k,big){ // W canvas size, k pixels per block
   g.drawImage(mapBase,X(-HALF),Z(-HALF),HALF*2*k,HALF*2*k);
   const dot=(x,z,c,s)=>{const a=X(x)|0,b=Z(z)|0;if(a<-9||b<-9||a>W+9||b>W+9)return;g.fillStyle='#111';g.fillRect(a-s-1,b-s-1,s*2+2,s*2+2);g.fillStyle=c;g.fillRect(a-s,b-s,s*2,s*2)};
   for(const q of shardKeys)if(world.get(q)===5){const p=q.split(',').map(Number);dot(p[0],p[2],'#4fe8e0',big?5:3)}
+  for(const [x,y,z] of chestSpots)if(Math.hypot(x-P.x,z-P.z)<45&&world.get(key(x,y,z))===CHEST)dot(x,z,'#c9822b',big?4:3);
   dot(SPAWN.x,SPAWN.z,'#ffdf7a',big?5:3);for(const o of others.values())dot(o.position.x,o.position.z,'#ff7a3c',big?6:4);
   if(big){g.font='700 17px monospace';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#111';g.fillStyle='#fff';for(const [n,x,z,R] of ISLES)if(R>17){g.strokeText(n,X(x),Z(z+R)+16);g.fillText(n,X(x),Z(z+R)+16)}
-    g.textAlign='left';[['#ffffff','You'],['#ff7a3c','Friend'],['#4fe8e0','Shard'],['#ffdf7a','Spawn']].forEach(([c,t],i)=>{g.fillStyle='#111';g.fillRect(12+i*105,870,18,18);g.fillStyle=c;g.fillRect(14+i*105,872,14,14);g.fillStyle='#fff';g.strokeText(t,36+i*105,886);g.fillText(t,36+i*105,886)})}
+    g.textAlign='left';[['#ffffff','You'],['#ff7a3c','Friend'],['#4fe8e0','Shard'],['#ffdf7a','Spawn'],['#c9822b','Chest nearby']].forEach(([c,t],i)=>{g.fillStyle='#111';g.fillRect(12+i*105,870,18,18);g.fillStyle=c;g.fillRect(14+i*105,872,14,14);g.fillStyle='#fff';g.strokeText(t,36+i*105,886);g.fillText(t,36+i*105,886)})}
   g.save();g.translate(X(P.x),Z(P.z));g.rotate(-P.yaw);const s=big?11:7;g.beginPath();g.moveTo(0,-s);g.lineTo(s*.75,s);g.lineTo(0,s*.5);g.lineTo(-s*.75,s);g.closePath();g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=2;g.fill();g.stroke();g.restore();
 }
 function drawMaps(dt){
@@ -436,7 +470,7 @@ function toggleMap(){const b=$('mapbox');b.hidden=!b.hidden;mapWait=0;if(!b.hidd
 $('mini').onclick=$('mapb').onclick=toggleMap;$('boat').onclick=toggleBoat;
 
 // ---------- mining ----------
-let mining=false,prog=0,mark='',pick=false,hearts=5,clock=20,hurt=0,foes=[],spawnIn=3;
+let mining=false,prog=0,mark='',pick=false,armor=false,maxH=5,hearts=5,clock=20,hurt=0,foes=[],spawnIn=3;
 const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004,1.004,1.004)),new THREE.LineBasicMaterial({color:0x111111}));scene.add(outline);
 const cracks=[0,1,2,3,4].map(s=>pixelTexture(16,16,(x,y)=>{const a=Math.atan2(y-7.5,x-7.5),d=Math.hypot(x-7.5,y-7.5);const arm=Math.abs(((a*1.6+hash(d|0,1,60)*.9)%1+1)%1-.5)<.13;return d<2+s*2.4&&(arm||hash(x,y,61)<.05*s)?[25,25,25,200]:[0,0,0,0]}));
 const crack=new THREE.Mesh(new THREE.BoxGeometry(1.006,1.006,1.006),new THREE.MeshBasicMaterial({map:cracks[0],transparent:true,depthWrite:false}));crack.visible=false;scene.add(crack);
@@ -456,7 +490,7 @@ function harm(f,n,dx,dz,by){ // runs on the host
 function killed(m,mine){
   puff(m.p,()=>shade(TINT[m.k]||0xffffff,.65+Math.random()*.5),22,.6);noise(.25,260,.4*Math.max(0,1-Math.hypot(m.p[0]-P.x,m.p[2]-P.z)/60));if(!mine)return;
   if(m.k==='gloomling')say('You scattered a gloomling.');else if(m.k==='villager')say('A villager is gone. Someone new will move in soon.');
-  else{const heal=hearts<5;hearts=Math.min(5,hearts+1);hud();say('You got food from the '+m.k+(heal?' and healed a heart.':'. Your hearts are already full.'))}
+  else{const heal=hearts<maxH;hearts=Math.min(maxH,hearts+1);hud();say('You got food from the '+m.k+(heal?' and healed a heart.':'. Your hearts are already full.'))}
 }
 function zap(){
   ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0];if(!h)return false;
@@ -501,7 +535,7 @@ const tracers=[],tracerGeo=new THREE.BoxGeometry(.035,.035,1);
 function tracer(a,b){const m=new THREE.Mesh(tracerGeo,new THREE.MeshBasicMaterial({color:0xfff2a8,transparent:true,fog:false}));m.position.copy(a).lerp(b,.5);m.scale.z=Math.max(.1,a.distanceTo(b));m.lookAt(b);scene.add(m);tracers.push({m,t:.09})}
 const BITS=160,bits=Array.from({length:BITS},()=>({t:0,p:[0,-99,0],v:[0,0,0]})),bitMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.1,.1,.1),new THREE.MeshBasicMaterial(),BITS);let bitNext=0;
 bitMesh.frustumCulled=false;for(let i=0;i<BITS;i++){bitMesh.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,-99,0));bitMesh.setColorAt(i,new THREE.Color(1,1,1))}scene.add(bitMesh);
-const blockColor=v=>{const n=tileOf(kind(v),0);for(let i=0;i<6;i++){const c=PAINT[n](Math.random()*16|0,Math.random()*16|0);if(c[3]>99)return c}return[90,150,60]};
+const blockColor=v=>{const n=tileOf(kind(v),0);for(let i=0;i<6;i++){const c=PAINT[n](Math.random()*16|0,Math.random()*16|0);if(c[3]>99)return c}return[215,240,248]};
 function puff(p,color,n,wide=.2){for(let i=0;i<n;i++){const b=bits[bitNext],c=color();b.t=.5+Math.random()*.4;b.p=p.map(v=>v+(Math.random()-.5)*wide);b.v=[(Math.random()-.5)*4,1+Math.random()*3,(Math.random()-.5)*4];bitMesh.setColorAt(bitNext,new THREE.Color(c[0]/255,c[1]/255,c[2]/255));bitNext=(bitNext+1)%BITS}bitMesh.instanceColor.needsUpdate=true}
 const bitM=new THREE.Matrix4();
 function flying(dt){
@@ -511,34 +545,43 @@ function flying(dt){
 }
 function mine(dt){
   const a=aimed();outline.visible=!!a;crack.visible=false;
-  if(a){const low=a.t>=20;outline.position.set(a.p[0],a.p[1]-(low?.21875:0),a.p[2]);outline.scale.y=low?.5625:1;crack.position.copy(outline.position);crack.scale.y=outline.scale.y}
+  if(a){const low=isBed(a.t);outline.position.set(a.p[0],a.p[1]-(low?.21875:0),a.p[2]);outline.scale.y=low?.5625:1;crack.position.copy(outline.position);crack.scale.y=outline.scale.y}
   if(!mining)return;if(!a){prog=0;return}
   const k=key(...a.p);if(k!==mark){mark=k;prog=0}
   prog+=dt*(pick?3:1)/TYPES[kind(a.t)][2];
   if(prog>=1){prog=0;dig()}else{crack.visible=true;crack.material.map=cracks[Math.min(4,prog*5|0)]}
 }
 function otherHalf(p,v){ // where the second block of a bed is
-  if(v<20)return null;const [a,c]=DIRS[v%4],s=v>=24?-1:1,q=[p[0]+a*s,p[1],p[2]+c*s];
+  if(!isBed(v))return null;const [a,c]=DIRS[v%4],s=v>=24?-1:1,q=[p[0]+a*s,p[1],p[2]+c*s];
   return world.get(key(...q))===(v>=24?v-4:v+4)?q:null;
 }
 function dig(){
   const a=aimed();if(!a)return;if(a.t===9)return light(a.p,2.5);
   breakBlock(a);
 }
+function give(t,n){inv[t]+=n;if(cells[t]){cells[t].textContent=inv[t];cells[t].parentNode.className=''}else if(!told.has(t)){told.add(t);say(TYPES[t][0]+' went into your bag. Press E to use it.')}}
+const told=new Set();
+function openChest(p,gone){ // what is inside depends on where the chest is
+  const s=Math.abs(p[0]*7+p[2]*13),pick2=(l,n)=>l[Math.floor(hash(p[0],p[2],n)*l.length)],loot=[[3,3+s%6],pick2([[9,4],[17,3],[22,10],[4,8]],97),pick2([[16,16],[10,8],[13,8],[14,4],[9,2]],98)];
+  if(!gone)change([[key(...p),OPENED]]);puff(p,()=>shade(0xf2cf4a,.7+Math.random()*.5),20,.8);noise(.3,2600,.25);
+  for(const [t,n] of loot)inv[t]+=n;let extra='';
+  if(hash(p[0],p[2],99)<.34&&maxH<10){maxH++;hearts=maxH;extra=' and a Heart Crystal! You now have '+maxH+' hearts'}
+  hud();say('Treasure: '+loot.map(([t,n])=>n+' '+TYPES[t][0]).join(', ')+extra+'.');
+}
 function breakBlock(a){ // used by hands and by guns
   const list=[[key(...a.p),null]],mate=otherHalf(a.p,a.t),above=key(a.p[0],a.p[1]+1,a.p[2]),up=world.get(above);
   if(mate)list.push([key(...mate),null]);if(up===18||up===19)list.push([above,null]);
   puff(a.p,()=>blockColor(a.t),14,.8);noise(.12,a.t===2||a.t===3||a.t===11?900:600,.3);change(list);
-  const g=TYPES[kind(a.t)][3];if(g>=0){inv[g]++;if(cells[g]){cells[g].textContent=inv[g];cells[g].parentNode.className=''}}
+  const g=TYPES[kind(a.t)][3];if(g>=0)give(g,1);if(a.t===CHEST)openChest(a.p,true);
 }
 function place(){
   if(!GUNS[sel]){ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0],w=h&&aimed(true);if(h&&!(w&&w.d<h.distance))return talk(ownerOf(h.object))}
-  const a=aimed();if(a&&a.t>=20&&(!GUNS[sel]||isNight()))return sleep();
+  const a=aimed();if(a&&a.t===CHEST)return openChest(a.p);if(a&&isBed(a.t)&&(!GUNS[sel]||isNight()))return sleep();
   if(GUNS[sel]){if(!(reloading>0))scoped=!scoped;return}
   swing=1;if(!a)return;
   if(!inv[sel])return say('Out of '+TYPES[sel][0]+'. Break some blocks to get more.');
-  const q=a.t>=PLANT?a.p:a.p.map((v,i)=>v+a.n[i]),free=p=>{const v=world.get(key(...p));return v===undefined||v===18||v===19};
-  if(!free(q))return;let list=[[key(...q),sel]];
+  const q=isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]),free=p=>{const v=world.get(key(...p));return v===undefined||v===18||v===19};
+  if(!free(q))return;let list=[[key(...q),codeOf(sel)]];
   if(sel===BED){ // two blocks long, one wide, with the pillow end pointing away from you
     const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),dir=Math.abs(fx)>Math.abs(fz)?(fx>0?1:3):(fz>0?2:0),h=[q[0]+DIRS[dir][0],q[1],q[2]+DIRS[dir][1]];
     if(!free(h))return say('A bed needs two empty blocks in a row.');list=[[key(...q),20+dir],[key(...h),24+dir]];
@@ -551,7 +594,7 @@ const isNight=()=>Math.sin(clock/240*6.283)*3+.5<.3;
 function wake(text){clock=6;clearMobs(false);$('zzz').style.opacity=1;setTimeout(()=>$('zzz').style.opacity=0,700);say(text)}
 function sleep(){
   if(!isNight())return say('You can only sleep at night.');
-  hearts=5;wake('You slept until morning and healed up.');send({t:'sleep'});hud();
+  hearts=maxH;wake('You slept until morning and healed up.');send({t:'sleep'});hud();
 }
 
 // ---------- blocky people: used for gloomlings and for other players ----------
@@ -702,7 +745,7 @@ const SAVE='shardisles-save-3'; // change the number whenever the islands are ge
 let loading=false,guest=false,lastSave='',saveIn=5,saveBroken=false;
 function save(){
   if(guest)return;
-  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,inv,ammo,pick,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
+  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,inv,ammo,pick,armor,maxH,slots:SLOTS,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
   if(d===lastSave)return;
   try{localStorage.setItem(SAVE,d);lastSave=d;saveBroken=false;$('saved').textContent='Saved';$('saved').style.opacity=1;setTimeout(()=>$('saved').style.opacity=0,900)}
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
@@ -712,7 +755,7 @@ function swapWorld(list){clearMobs(true);const keep=new Set(list.map(([k])=>k));
 function restore(){
   const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
-  pick=!!d.pick;hearts=Math.max(1,Math.min(5,d.hearts||5));if(d.clock>=0)clock=d.clock%240;if(SLOTS.includes(d.sel))sel=d.sel;
+  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i)))d.slots.forEach((v,i)=>SLOTS[i]=v);if(d.clock>=0)clock=d.clock%240;if(SLOTS.includes(d.sel))sel=d.sel;
   boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;return true;
 }
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -720,7 +763,7 @@ let sure=0;
 $('fresh').onclick=()=>{
   if(guest||conns.length)return say('You can only start a new world when you are playing alone.');
   if(performance.now()>sure){sure=performance.now()+4000;$('fresh').textContent='Erase it all?';setTimeout(()=>$('fresh').textContent='New world',4000);return say('This erases everything you built. Press the button again to do it.')}
-  sure=0;$('fresh').textContent='New world';swapWorld([]);inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=false;hearts=5;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
+  sure=0;$('fresh').textContent='New world';swapWorld([]);inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=armor=false;maxH=hearts=5;START_SLOTS.forEach((v,i)=>SLOTS[i]=v);sel=0;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
 };
 function joinWorld(list){ // undo what I built alone, load the host's world, and start at the shared spawn
   if(!guest){save();guest=true} // keep my own world safe before loading theirs
@@ -748,9 +791,11 @@ function boom(p){
   if(auth())for(const f of foes.slice())if(Math.hypot(f.body.x-p[0],f.body.y+.7-p[1],f.body.z-p[2])<4.6)harm(f,99,f.body.x-p[0],f.body.z-p[2],'boom');
   const d=Math.hypot(P.x-p[0],P.y+1-p[1],P.z-p[2]);if(d<5){P.vy=9;hurtMe(d<3?2:1,'Boom! You were caught in the blast.')}
 }
+let dent=false;
 function hurtMe(n,text){
+  if(armor&&(dent=!dent)){noise(.1,3000,.3);return say(text+' Your armour blocked it.')}
   hearts-=n;say(text);
-  if(hearts<=0){hearts=5;toSpawn();clearMobs(false);say('You woke up back at the shared spawn point.')}hud();
+  if(hearts<=0){hearts=maxH;toSpawn();clearMobs(false);say('You woke up back at the shared spawn point.')}hud();
 }
 function effects(dt){
   tickFuses(dt);
@@ -799,22 +844,22 @@ function start(){
 }
 $('host').onclick=()=>{
   if(!start())return;hosting=true;pvp=false;if(guest){guest=false;restore();hud();say('Back in your own world.')}$('pvp').hidden=false;$('pvp').textContent='Friendly fire: off';code=Math.random().toString(36).slice(2,7);net('Opening room…');
-  peer=new Peer('shardisles4-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
+  peer=new Peer('shardisles5-'+code);peer.on('open',()=>net('Room code: '+code+' · share it with friends'));peer.on('connection',wire);peer.on('error',e=>net('Connection problem: '+e.type));
 };
 $('pvp').onclick=()=>{pvp=!pvp;$('pvp').textContent='Friendly fire: '+(pvp?'on':'off');send({t:'pvp',on:pvp})};
 $('join').onclick=()=>{
   const want=$('code').value.trim().toLowerCase();if(!want)return net('Type the room code first.');if(!start())return;hosting=false;pvp=false;$('pvp').hidden=true;net('Joining…');
-  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles4-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
+  peer=new Peer();peer.on('open',()=>wire(peer.connect('shardisles5-'+want,{reliable:true})));peer.on('error',e=>net(e.type==='peer-unavailable'?'No room with that code.':'Connection problem: '+e.type));
 };
 let timeIn=0;
 function sync(dt){if(hosting&&(timeIn-=dt)<=0){timeIn=4;send({t:'time',clock})}
   if((sendIn-=dt)<=0&&conns.length){sendIn=.08;send({t:'pos',id:peer.id,x:P.x,y:P.y,z:P.z,yaw:P.yaw,g:GUNS[sel]?sel:0,b:boating?boatYaw:null})}}
 if(/claude/.test(location.hostname))$('mp').hidden=true;
 $('brk').onpointerdown=startMining;$('brk').onpointerup=$('brk').onpointerleave=$('brk').onpointercancel=stopMining;
-$('craft').onclick=()=>{if(inv[2]<6||inv[3]<3)return say('You need 6 Stone and 3 Gold Ore.');inv[2]-=6;inv[3]-=3;pick=true;hud();say('Pickaxe made. You now break blocks three times faster.')};$('put').onclick=place;
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k===' ')e.preventDefault();keys[k]=true;const j='1234567890-='.indexOf(k);if(j>=0){sel=SLOTS[j];hud()}if(!e.repeat&&!e.ctrlKey&&!e.metaKey){if(k==='b')toggleBoat();if(k==='m')toggleMap();if(k===' '&&boating)toggleBoat()}if(k==='r')reload();if(k==='q'){sel=sel>=30&&sel<32?sel+1:30;hud()}});
+$('put').onclick=place;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k===' ')e.preventDefault();if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&(k==='e'||k==='c'||k==='escape'&&!$('bag').hidden))return toggleBag();if(!$('bag').hidden)return;keys[k]=true;const j='1234567890-='.indexOf(k);if(j>=0){sel=SLOTS[j];hud()}if(!e.repeat&&!e.ctrlKey&&!e.metaKey){if(k==='b')toggleBoat();if(k==='m')toggleMap();if(k===' '&&boating)toggleBoat()}if(k==='r')reload();if(k==='q'){const g=SLOTS.filter(i=>GUNS[i]);if(g.length){sel=g[(g.indexOf(sel)+1)%g.length];hud()}}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-addEventListener('wheel',e=>{const n=SLOTS.length;sel=SLOTS[(SLOTS.indexOf(sel)+(e.deltaY>0?1:n-1))%n];hud()},{passive:true});
+addEventListener('wheel',e=>{if(!$('bag').hidden)return;const n=SLOTS.length;sel=SLOTS[(SLOTS.indexOf(sel)+(e.deltaY>0?1:n-1))%n];hud()},{passive:true});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=()=>keys[b.dataset.k]=true;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[b.dataset.k]=false});
 const cv=ren.domElement;let drag=null,moved=0;
@@ -824,12 +869,12 @@ const locked=()=>document.pointerLockElement===cv;
 function lockFail(){if(!everLocked){noLock=true;say('Mouse capture is blocked here, so drag to look. Hold to break, right-click to place.')}}
 document.addEventListener('pointerlockerror',lockFail);
 document.addEventListener('pointerlockchange',()=>{stopMining();scoped=false;drag=null;for(const k in keys)keys[k]=false;
-  if(locked()){everLocked=true;say('Mouse captured. Hold to break, right-click to place, aim or use a bed. Shift runs, Q swaps guns, R reloads, C crafts, B gets a boat, M opens the map. Press Esc to free the mouse.')}else say('Click the game to capture the mouse again.')});
+  if(locked()){everLocked=true;say('Mouse captured. Hold to break, right-click to place, aim or use a bed. Shift runs, Q swaps guns, R reloads, E opens your bag, B gets a boat, M opens the map. Press Esc to free the mouse.')}else say('Click the game to capture the mouse again.')});
 document.addEventListener('mousemove',e=>{if(!locked())return;const m=.0025*cam.fov/72;P.yaw-=e.movementX*m;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*m))});
 document.addEventListener('mousedown',e=>{if(!locked())return;if(e.button===0)startMining();else if(e.button===2)place()});
 document.addEventListener('mouseup',e=>{if(!locked())return;if(e.button===0)stopMining();else if(e.button===2)scoped=false});
 $('rel').onclick=reload;
-addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT'&&e.key.toLowerCase()==='c'&&!pick)$('craft').click()});
+
 cv.onpointerdown=e=>{if(locked())return;
   if(e.pointerType==='mouse'&&!noLock){try{const r=cv.requestPointerLock();if(r)r.catch(lockFail)}catch(err){lockFail()}return}
   drag=[e.clientX,e.clientY];moved=0;cv.setPointerCapture(e.pointerId);if(e.pointerType==='mouse'&&e.button===0)startMining()};
@@ -853,7 +898,7 @@ function frame(now){
   stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
-const welcome=restore();stream(900);hud();if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
+const welcome=restore();stream(900);hud();if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
 </script>
 </body>
 </html>
