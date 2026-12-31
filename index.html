@@ -918,7 +918,7 @@ function avatar(id){
   g=new THREE.Group();g.step=0;dress(g,'2000000');
   scene.add(g);others.set(id,g);return g;
 }
-function drop(id){const g=others.get(id);if(g){if(g.label)say(g.label+' left.');if(g.tag){g.tag.material.map.dispose();g.tag.material.dispose()}scene.remove(g);if(g.boat)scene.remove(g.boat)}others.delete(id)}
+function drop(id){const g=others.get(id);if(g){if(g.label)say('A friend left.');scene.remove(g);if(g.boat)scene.remove(g.boat)}others.delete(id)}
 const PART=500;
 function sendWorld(c){ // in small parts, because one huge message fails once a lot has been built
   const list=[...edits],of=Math.max(1,Math.ceil(list.length/PART));for(let i=0;i<of;i++)c.send({t:'world',i,of,list:list.slice(i*PART,i*PART+PART),clock,pvp});
@@ -998,7 +998,7 @@ const lookOf=k=>({skin:PAL.skin[k[0]],hair:PAL.hair[k[1]],shirt:PAL.shirt[k[2]],
 let myLook=null,armTone=0xc68e6c;try{myLook=goodLook(localStorage.getItem('shardisles-look'))}catch(e){}
 function setMyLook(k){myLook=k;armTone=PAL.skin[k[0]];try{localStorage.setItem('shardisles-look',k)}catch(e){}}
 setMyLook(myLook||'20'+(Math.random()*10|0)+'0000');
-function dress(g,k){if(g.look===k)return;g.look=k;for(const c of[...g.children])if(c!==g.tag&&c!==g.gunMesh)g.remove(c);const n=humanoid(lookOf(k));for(const c of[...n.children])g.add(c);g.head=n.head;g.arms=n.arms;g.legs=n.legs;g.tall=n.tall}
+function dress(g,k){if(g.look===k)return;g.look=k;for(const c of[...g.children])if(c!==g.gunMesh)g.remove(c);const n=humanoid(lookOf(k));for(const c of[...n.children])g.add(c);g.head=n.head;g.arms=n.arms;g.legs=n.legs;g.tall=n.tall}
 let shop=null;
 function drawLook(){ // the turning figure in the My look panel
   if($('lookp').hidden){return}
@@ -1010,16 +1010,9 @@ function drawParts(){
     choices(i).forEach((c,j)=>{const b=document.createElement('button');if(Array.isArray(src))b.textContent=c;else{b.style.background='#'+c.toString(16).padStart(6,'0');b.setAttribute('aria-label',title+' '+(j+1))}b.setAttribute('aria-pressed',+myLook[i]===j);b.onclick=()=>{setMyLook(myLook.slice(0,i)+j+myLook.slice(i+1));drawParts()};row.appendChild(b)});$('parts').append(h,row)});
 }
 $('lookb').onclick=()=>{openPanel('lookp');drawParts()};$('lookx').onclick=closePanels;$('dice').onclick=()=>{setMyLook(anyLook());drawParts()};
-function setTag(g,name){ // a name floating over a friend's head, readable from far away and through walls
-  if(g.label===name)return;const first=!g.label;g.label=name;if(g.tag){g.remove(g.tag);g.tag.material.map.dispose();g.tag.material.dispose()}
-  const c=document.createElement('canvas'),x=c.getContext('2d'),font='700 44px "Lucida Console","DejaVu Sans Mono",Menlo,monospace';x.font=font;c.width=Math.ceil(x.measureText(name).width)+32;c.height=64;
-  x.font=font;x.fillStyle='#000a';x.fillRect(0,0,c.width,64);x.textBaseline='middle';x.fillStyle='#fff';x.fillText(name,16,34);
-  const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;
-  g.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,fog:false}));g.tag.raycast=()=>{};g.tag.renderOrder=900;g.tag.wide=c.width/64;g.add(g.tag);if(first)say(name+' is here.');
-}
+function setTag(g,name){if(g.label===name)return;const first=!g.label;g.label=name;if(first)say('A friend is here.')} // names are only shown on the map
 addEventListener('pagehide',()=>{if(peer)peer.destroy()}); // tell friends straight away when I close the page
-function placeTags(){const now=performance.now();for(const [id,g] of [...others])if(now-g.seen>20000)drop(id);
-  for(const g of others.values())if(g.tag){const k=.3*Math.max(1,g.position.distanceTo(cam.position)/9);g.tag.scale.set(k*g.tag.wide,k,1);g.tag.position.y=2.1+(g.tall||0)+k/2}}
+function dropStale(){const now=performance.now();for(const [id,g] of [...others])if(now-g.seen>20000)drop(id);}
 function sync(dt){if(hosting&&(timeIn-=dt)<=0){timeIn=4;send({t:'time',clock})}
   if((sendIn-=dt)<=0&&conns.length){sendIn=.08;send({t:'pos',id:peer.id,x:P.x,y:P.y,z:P.z,yaw:P.yaw,g:GUNS[sel]?sel:0,b:boating?boatYaw:null,n:myName,k:myLook})}}
 if(/claude/.test(location.hostname))$('mp').hidden=true;
@@ -1063,7 +1056,7 @@ function frame(now){
   }
   const bob=Math.sin(now/600)*.05;if(boating){myBoat.position.set(P.x,-.12+bob,P.z);myBoat.rotation.set(Math.sin(now/800)*.02,boatYaw,Math.sin(now/700)*.03)}
   cam.position.set(P.x,P.y+1.55+(boating?bob:0),P.z);cam.rotation.set(P.pitch,P.yaw,0);cam.updateMatrixWorld();
-  stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);drawLook();if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);placeTags();sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
+  stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);drawLook();if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);dropStale();sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
 const welcome=restore(),lastRoom=stored('shardisles-room');if(/^[a-z0-9]{1,8}$/.test(lastRoom||'')){$('code').value=lastRoom;setTimeout(()=>{if(!peer)join(lastRoom,4)},300)} // I was in a friend's room: go straight back
