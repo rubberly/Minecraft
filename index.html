@@ -118,16 +118,16 @@ const BED=12,PLANT=18,TYPES=[
   ['Shard',['shard'],1,-1],['Leaves',['leaves'],.25,6],['Sand',['sand'],.4,7],['Snow',['snow'],.35,8],['TNT',['tntSide','tntTop','tntTop'],.2,9],
   ['Wood',['logSide','logTop','logTop'],.9,10],['Basalt',['basalt'],1.6,11],['Bed',['bedSide'],.35,12],['Blossom',['blossom'],.25,13],['Magma',['magma'],1.4,14],
   ['Cactus',['cactusSide','cactusTop','cactusTop'],.4,15],['Planks',['planks'],.8,16],['Lantern',['lantern'],.4,17],['Tall Grass',['tallgrass'],.05,-1],['Flower',['flower'],.05,-1],
-  ['Treasure Chest',['chestSide','chestTop','planks'],.8,-1],['Open Chest',['chestSide','chestOpen','planks'],.6,16],['Glass',['glass'],.2,22],['Fence',['planks'],.6,23],['Gate',['planks'],.6,24],['Open Gate',['planks'],.6,24]];
+  ['Treasure Chest',['chestSide','chestTop','planks'],.8,-1],['Open Chest',['chestSide','chestOpen','planks'],.6,16],['Glass',['glass'],.2,22],['Fence',['planks'],.6,23],['Gate',['planks'],.6,24],['Open Gate',['planks'],.6,24],['Villager Egg',['metal'],.6,26]];const EGG=26; // the egg is only an item, never a block
 const GLOW=new Set([5,14,17]);
 const isBed=v=>v>=20&&v<28,isPlant=v=>v===18||v===19,CHEST=28,OPENED=29,GLASS=30,FENCE=31,GATE=32,GATEO=33;
 const kind=v=>v>=28?v-8:v>=20?BED:v,codeOf=t=>t>=20?t+8:t; // 28 chest, 29 open chest, 30 glass in the world
 //                    // a bed is stored as 20-23 (foot) or 24-27 (head), by direction
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
-const world=new Map(),key=(x,y,z)=>x+','+y+','+z,SLOTS=[0,1,2,10,7,3,4,9,BED,30,31,32];
-const KEEP=[0,1,2,3,4,6,7,8,9,10,11,13,14,15,16,17,22,23,24,BED,30,31,32]; // everything that fits in the bag
-const inv=TYPES.map(()=>0),START={0:10,1:10,2:10,3:5,4:5,9:10,10:8,23:12,24:1,[BED]:1};Object.assign(inv,START);
-let sel=0,shards=0;
+const world=new Map(),key=(x,y,z)=>x+','+y+','+z,SLOTS=[EGG,0,1,2,10,7,4,9,BED,30,31,32];
+const KEEP=[0,1,2,3,4,6,7,8,9,10,11,13,14,15,16,17,22,23,24,EGG,BED,30,31,32]; // everything that fits in the bag
+const inv=TYPES.map(()=>0),START={0:10,1:10,2:10,3:5,4:5,9:10,10:8,23:12,24:1,[EGG]:10,[BED]:1};Object.assign(inv,START);
+let sel=EGG,shards=0;
 // guns: damage to gloomlings, seconds between shots, magazine, reload time, spread from the hip and aimed, range, zoom, kick
 const GUNS={
   30:{name:'Pistol',dmg:3,rate:.22,mag:12,load:1.1,wide:.02,tight:.006,range:90,fov:56,kick:.018,hurt:1},
@@ -352,6 +352,7 @@ const GUNBOX={ // boxes inside a 1x1x1 space, barrel towards -z: min, max, colou
 function itemGeometry(t){
   const out=newMesh();
   if(GUNS[t]){for(const [lo,hi,c] of GUNBOX[t]){const n=out.col.length;box(out,[0,0,0],lo,hi,['metal','metal','metal'],0,1);const k=[c>>16&255,c>>8&255,c&255];for(let i=n;i<out.col.length;i++)out.col[i]*=k[i%3]/255*1.35}return geometry(out)}
+  if(t===EGG){for(const [lo,hi,c] of[[[.3,.08,.3],[.7,.16,.7],0x9a6b45],[[.2,.16,.2],[.8,.55,.8],0xb98558],[[.27,.55,.27],[.73,.78,.73],0xb98558],[[.36,.78,.36],[.64,.92,.64],0xc99a78],[[.18,.3,.3],[.82,.42,.5],0x3f8a55],[[.4,.42,.18],[.62,.56,.82],0x3f8a55]]){const n=out.col.length;box(out,[0,0,0],lo,hi,['metal','metal','metal'],0,1);const k=[c>>16&255,c>>8&255,c&255];for(let i=n;i<out.col.length;i++)out.col[i]*=k[i%3]/255*1.35}return geometry(out)}
   if(t===FENCE-8||t===GATE-8)fence(out,0,0,0,t+8,[1,1,0,0,0,0]);
   else if(t===BED){bedHalf(out,[0,0,.5],false,0,1);bedHalf(out,[0,0,-.5],true,0,1)}
   else FACES.forEach(([,b,slot,corners,uv])=>quad(out,0,tileOf(t,slot),corners.map(c=>c.map(v=>v-.5)),corners.map(uv),[b,b,b,b]));
@@ -426,7 +427,7 @@ function hud(){
 }
 const say=t=>{$('tip').textContent=t;$('bagmsg').textContent=t};
 const RECIPES=[ // makes [item, count], needs
-  {out:[16,4],need:[[10,1]]},{out:[22,2],need:[[7,2]]},{out:[17,2],need:[[3,1],[10,1]]},{out:[BED,1],need:[[16,6]]},{out:[9,2],need:[[7,3],[3,2]]},{out:[23,6],need:[[10,1]]},{out:[24,1],need:[[10,1]]},
+  {out:[16,4],need:[[10,1]]},{out:[22,2],need:[[7,2]]},{out:[17,2],need:[[3,1],[10,1]]},{out:[BED,1],need:[[16,6]]},{out:[9,2],need:[[7,3],[3,2]]},{out:[23,6],need:[[10,1]]},{out:[24,1],need:[[10,1]]},{out:[EGG,1],need:[[3,3]]},
   {name:'Pickaxe',icon:3,text:'Break blocks three times faster',need:[[2,6],[3,3]],has:()=>pick,make:()=>pick=true},
   {name:'Gold Armour',icon:3,text:'Blocks every other hit',need:[[3,12]],has:()=>armor,make:()=>armor=true}];
 function drawBag(){
@@ -549,12 +550,12 @@ function hurtFoe(f,n,dx,dz){
 function harm(f,n,dx,dz,by){ // runs on the host
   f.hp-=n;const b=f.body,l=Math.hypot(dx,dz)||1,x=b.x+dx/l*.5,z=b.z+dz/l*.5;if(!hits(x,b.y,z)&&footing(x,b.y,z)){b.x=x;b.z=z}if(b.ground)b.vy=3.5;
   f.scare=5;f.from=[b.x-dx/l*4,b.z-dz/l*4];if(f.hp>0)return by||noise(.08,500,.25);
-  const m={t:'killed',by,k:f.mob,v:f.v,p:[b.x,b.y+.7,b.z]};if(f.mob==='villager')homeOf(f.v).wait[memberOf(f.v)]=performance.now()+60000;
+  const m={t:'killed',by,k:f.mob,v:f.v,p:[b.x,b.y+.7,b.z]};if(f.base){settlers.splice(settlers.indexOf(f.base),1);m.own=1}else if(f.mob==='villager')homeOf(f.v).wait[memberOf(f.v)]=performance.now()+60000;
   dropMob(f);send(m);killed(m,by===null);
 }
 function killed(m,mine){
   puff(m.p,()=>shade(m.k==='gloomling'?(MONSTERS[m.v]||MONSTERS[0]).look.skin:TINT[m.k]||0xffffff,.65+Math.random()*.5),22,.6);noise(.25,260,.4*Math.max(0,1-Math.hypot(m.p[0]-P.x,m.p[2]-P.z)/60));if(!mine)return;
-  if(m.k==='gloomling'){const n=(MONSTERS[m.v]||MONSTERS[0]).name;say('You scattered '+(/^[aeiou]/.test(n)?'an ':'a ')+n+'.')}else if(m.k==='villager')say('A villager is gone. Someone new will move in soon.');
+  if(m.k==='gloomling'){const n=(MONSTERS[m.v]||MONSTERS[0]).name;say('You scattered '+(/^[aeiou]/.test(n)?'an ':'a ')+n+'.')}else if(m.k==='villager')say(m.own?'A spawned villager is gone.':'A villager is gone. Someone new will move in soon.');
   else{const heal=hearts<maxH;hearts=Math.min(maxH,hearts+1);hud();say('You got food from the '+m.k+(heal?' and healed a heart.':'. Your hearts are already full.'))}
 }
 function zap(){
@@ -640,6 +641,18 @@ function breakBlock(a){ // used by hands and by guns
   puff(a.p,()=>blockColor(a.t),14,.8);noise(.12,a.t===2||a.t===3||a.t===11?900:600,.3);change(list);
   const g=TYPES[kind(a.t)][3];if(g>=0)give(g,1);if(a.t===CHEST)openChest(a.p,true);
 }
+// ---------- villagers I spawn from eggs: they live around the spot where they hatched, and are saved with the world ----------
+const settlers=[],CROWD=40;
+function settle(x,y,z,v){
+  if(settlers.length>=CROWD)return false;
+  if(v===undefined){const t=VILLAGES.reduce((m,q)=>Math.hypot(q.x-x,q.z-z)<Math.hypot(m.x-x,m.z-z)?q:m),same=HOMES.map((h,i)=>i).filter(i=>HOMES[i].cls===t.cls);v=same[Math.random()*same.length|0]+HOMES.length*(Math.random()*3|0)} // dressed like the nearest village
+  settlers.push({x,y,z,v,mob:null});spawnA=0;return true;
+}
+function hatch(q){
+  const y=q[1]-.5;if(hits(q[0],y,q[2]))return say('There is no room for a villager there.');
+  if(auth()){if(!settle(q[0],y,q[2]))return say('You already have '+CROWD+' spawned villagers. That is the most this world can hold.')}else send({t:'egg',x:q[0],y,z:q[2]});
+  inv[EGG]--;hud();noise(.12,1400,.3);puff([q[0],y+.8,q[2]],()=>0xf4e6c8,14,.6);say('You spawned a villager!');
+}
 function place(){
   if(!GUNS[sel]){ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0],w=h&&aimed(true);if(h&&!(w&&w.d<h.distance))return talk(ownerOf(h.object))}
   const a=aimed();if(a&&a.t===CHEST)return openChest(a.p);
@@ -647,7 +660,8 @@ function place(){
 if(a&&isBed(a.t)&&(!GUNS[sel]||isNight()))return sleep();
   if(GUNS[sel]){if(!(reloading>0))scoped=!scoped;return}
   swing=1;if(!a)return;
-  if(!inv[sel])return say('Out of '+TYPES[sel][0]+'. Break some blocks to get more.');
+  if(!inv[sel])return say(sel===EGG?'Out of Villager Eggs. You can craft more from Gold Ore in your bag (E).':'Out of '+TYPES[sel][0]+'. Break some blocks to get more.');
+  if(sel===EGG)return hatch(isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]));
   const q=isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]),free=p=>{const v=world.get(key(...p));return v===undefined||v===18||v===19};
   if(!free(q))return;let list=[[key(...q),codeOf(sel)]];
   if(sel===BED){ // two blocks long, one wide, with the pillow end pointing away from you
@@ -754,12 +768,12 @@ function alarm(a,b){ // a shot was fired: villagers near the shooter or near whe
     if(near<8||f.mob==='villager'&&Math.hypot(x-a[0],z-a[2])<24){f.scare=5+Math.random()*3;f.from=[a[0],a[2]];f.enter=0}}
 }
 function wander(f,dt){ // animals and villagers: stroll, pause, run from danger; villagers go home at night
-  const b=f.body,home=f.mob==='villager'?homeOf(f.v):null;f.rest-=dt;
+  const b=f.body,home=f.mob==='villager'&&!f.base?homeOf(f.v):null;f.rest-=dt;
   if(f.scare>0){f.scare-=dt;if(home&&Math.max(Math.abs(b.x-home.x),Math.abs(b.z-home.z))<home.s+.4)return stepMob(f,dt,home.x,home.z,0);return stepMob(f,dt,b.x*2-f.from[0],b.z*2-f.from[1],4.2)}
   if(home){const dx=b.x-home.x,dz=b.z-home.z,inside=Math.max(Math.abs(dx),Math.abs(dz))<home.s+.4,atDoor=Math.hypot(b.x-home.door[0],b.z-home.door[1])<1;
     if(isNight()){if(inside){const q=spotOf(f.v);return stepMob(f,dt,q[0],q[1],Math.hypot(q[0]-b.x,q[1]-b.z)>.4?1.6:0)}if(atDoor)f.enter=1;const t=f.enter?[home.x,home.z]:home.door;return stepMob(f,dt,t[0],t[1],2)}
     f.enter=0;if(inside)return stepMob(f,dt,home.door[0],home.door[1],1.5)}
-  if(f.rest<=0){const pen=PENS[f.pen],c=home?[home.door[0],home.door[1]]:pen?[pen.x,pen.z]:[b.x,b.z],a=Math.random()*6.28,r=pen?Math.random()*2.6:3+Math.random()*(home?10:9);f.goal=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];f.rest=4+Math.random()*7}
+  if(f.rest<=0){const pen=PENS[f.pen],c=home?[home.door[0],home.door[1]]:pen?[pen.x,pen.z]:f.base?[f.base.x,f.base.z]:[b.x,b.z],a=Math.random()*6.28,r=pen?Math.random()*2.6:3+Math.random()*(home?10:9);f.goal=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];f.rest=4+Math.random()*7}
   const go=f.goal&&Math.hypot(f.goal[0]-b.x,f.goal[1]-b.z)>.7;stepMob(f,dt,go?f.goal[0]:0,go?f.goal[1]:0,go?1.4:0);
 }
 let spawnA=0,mobSend=0;
@@ -776,6 +790,7 @@ function mobTick(dt){
       if(k)spawnMob(k[Math.random()*k.length|0],0,q[0],q[1],q[2])}
     PENS.forEach((q,i)=>{if(performance.now()<q.wait||nearest(q,all).d>70)return;const n=foes.filter(f=>f.pen===i).length;if(n>=3){q.full=true;return}if(q.full){q.full=false;q.wait=performance.now()+90000;return}
       const f=spawnMob(q.kind,0,q.x+n*1.6-1.6,q.y,q.z);f.pen=i});
+    for(const q of settlers){if(q.mob&&!foes.includes(q.mob))q.mob=null;if(q.mob||nearest(q,all).d>80)continue;let y=q.y;for(let k=0;k<40&&hits(q.x,y,q.z);k++)y++;q.mob=spawnMob('villager',q.v,q.x,y,q.z);q.mob.base=q}
     HOMES.forEach((h,i)=>{if(nearest(h,all).d>80)return;for(let n=0;n<family(h);n++){if(h.mobs[n]&&!foes.includes(h.mobs[n]))h.mobs[n]=null;if(h.mobs[n]||performance.now()<(h.wait[n]||0))continue;
       const v=i+n*HOMES.length,q=spotOf(v);let y=h.y;for(let k=0;k<6&&hits(q[0],y,q[1]);k++)y++;h.mobs[n]=spawnMob('villager',v,q[0],y,q[1])}})}
   for(const f of foes.slice()){
@@ -840,7 +855,7 @@ const store=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage
 const myThings=()=>({inv:cheat?realInv:inv,cheat,ammo,pick,armor,maxH,slots:SLOTS,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
 function save(){
   if(guest){if(ready&&room)store('shardisles-visit-'+room,JSON.stringify(myThings()));return} // in a friend's room only my own things are kept
-  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,...myThings()});
+  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,folk:settlers.map(q=>[q.x,q.y,q.z,q.v]),...myThings()});
   if(d===lastSave)return;
   try{localStorage.setItem(SAVE,d);lastSave=d;saveBroken=false;$('saved').textContent='Saved';$('saved').style.opacity=1;setTimeout(()=>$('saved').style.opacity=0,900)}
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
@@ -853,13 +868,14 @@ function readSave(){
   const old=load(OLD_SAVE);if(!old)return null; // made before the islands grew: keep the items, start on the new land
   const beds=Array.isArray(old.inv)?Math.max(1,old.inv[BED]||0):1;if(Array.isArray(old.inv))old.inv[BED]=beds;return{...old,list:[],p:[SPAWN.x,.5,SPAWN.z,0,-.05],moved:'moved'};
 }
-function swapWorld(list){clearMobs(true);const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
+function swapWorld(list){clearMobs(true);settlers.length=0;const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
-  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);return d.moved||true;
+  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);if(Array.isArray(d.folk))for(const q of d.folk)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[3]>=0)settle(q[0],q[1],q[2],q[3]|0);return d.moved||true;
 }
 function wear(d){ // put back my items, hearts and place
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
-  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i)))d.slots.forEach((v,i)=>SLOTS[i]=v);if(SLOTS.includes(d.sel))sel=d.sel;
+  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i))){d.slots.forEach((v,i)=>SLOTS[i]=v);const g=SLOTS.indexOf(3);if(!(d.inv&&d.inv[EGG]>=0)&&!SLOTS.includes(EGG)&&g>=0)SLOTS[g]=EGG} // older saves get the eggs in the Gold Ore slot
+ if(SLOTS.includes(d.sel))sel=d.sel;
   boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;cheat=!!d.cheat;realInv=cheat?inv.slice():null;
 }
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -867,7 +883,7 @@ let sure=0;
 $('fresh').onclick=()=>{
   if(guest||conns.length)return say('You can only start a new world when you are playing alone.');
   if(performance.now()>sure){sure=performance.now()+4000;$('fresh').textContent='Erase it all?';setTimeout(()=>$('fresh').textContent='New world',4000);return say('This erases everything you built. Press the button again to do it.')}
-  sure=0;$('fresh').textContent='New world';store('shardisles-code',null);swapWorld([]);cheat=false;realInv=null;inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=armor=false;maxH=hearts=5;START_SLOTS.forEach((v,i)=>SLOTS[i]=v);sel=0;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Good luck!');
+  sure=0;$('fresh').textContent='New world';store('shardisles-code',null);swapWorld([]);cheat=false;realInv=null;inv.fill(0);Object.assign(inv,START);for(const i in GUNS)ammo[i]=GUNS[i].mag;pick=armor=false;maxH=hearts=5;START_SLOTS.forEach((v,i)=>SLOTS[i]=v);sel=EGG;clock=20;clearMobs(true);toSpawn();hud();save();say('A brand new world. Your Villager Eggs are in slot 1: right-click the ground to spawn villagers.');
 };
 function joinWorld(list){ // undo what I built alone, load the host's world, and start at the shared spawn
   if(!guest){save();guest=true} // keep my own world safe before loading theirs
@@ -933,6 +949,8 @@ function receive(m,c){
   if(m.t==='edit'){change(m.list,true);for(const [k,v] of m.list)if(v===null&&fuses.has(k)){scene.remove(fuses.get(k).m);fuses.delete(k)}}
   else if(m.t==='shot'){if(auth())alarm(m.a,m.b);const a=new THREE.Vector3(...m.a),d=a.distanceTo(cam.position);tracer(a,new THREE.Vector3(...m.b));bang(m.w,Math.max(0,1-d/160)**2)}
   else if(m.t==='mobs')showMobs(m.l);
+  else if(m.t==='egg'){if(hosting&&[m.x,m.y,m.z].every(Number.isFinite)&&!settle(m.x,m.y,m.z))c.send({t:'crowded'});return}
+  else if(m.t==='crowded'){inv[EGG]++;hud();return say('This world already has '+CROWD+' spawned villagers. You got your egg back.')}
   else if(m.t==='mobhit'){const f=auth()&&foes.find(q=>q.mid===m.id);if(f){blink(f);harm(f,+m.n||1,+m.dx||0,+m.dz||0,m.by)}}
   else if(m.t==='killed'){const f=foes.find(q=>q.mid===m.id);if(f)dropMob(f);killed(m,!!peer&&m.by===peer.id)}
   else if(m.t==='bite'){if(peer&&m.id===peer.id&&hurt<=0){hurt=1.2;hurtMe(1,'A monster hit you! Hit it, shoot it, or build walls.')}}
@@ -1060,7 +1078,7 @@ function frame(now){
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
 const welcome=restore(),lastRoom=stored('shardisles-room');if(/^[a-z0-9]{1,8}$/.test(lastRoom||'')){$('code').value=lastRoom;setTimeout(()=>{if(!peer)join(lastRoom,4)},300)} // I was in a friend's room: go straight back
-whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
+whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Right-click the ground with a Villager Egg (slot 1) to spawn a villager. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
 </script>
 </body>
 </html>
