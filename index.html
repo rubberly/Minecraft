@@ -118,15 +118,15 @@ const BED=12,PLANT=18,TYPES=[
   ['Shard',['shard'],1,-1],['Leaves',['leaves'],.25,6],['Sand',['sand'],.4,7],['Snow',['snow'],.35,8],['TNT',['tntSide','tntTop','tntTop'],.2,9],
   ['Wood',['logSide','logTop','logTop'],.9,10],['Basalt',['basalt'],1.6,11],['Bed',['bedSide'],.35,12],['Blossom',['blossom'],.25,13],['Magma',['magma'],1.4,14],
   ['Cactus',['cactusSide','cactusTop','cactusTop'],.4,15],['Planks',['planks'],.8,16],['Lantern',['lantern'],.4,17],['Tall Grass',['tallgrass'],.05,-1],['Flower',['flower'],.05,-1],
-  ['Treasure Chest',['chestSide','chestTop','planks'],.8,-1],['Open Chest',['chestSide','chestOpen','planks'],.6,16],['Glass',['glass'],.2,22],['Fence',['planks'],.6,23],['Gate',['planks'],.6,24],['Open Gate',['planks'],.6,24],['Villager Egg',['metal'],.6,26]];const EGG=26; // the egg is only an item, never a block
+  ['Treasure Chest',['chestSide','chestTop','planks'],.8,-1],['Open Chest',['chestSide','chestOpen','planks'],.6,16],['Glass',['glass'],.2,22],['Fence',['planks'],.6,23],['Gate',['planks'],.6,24],['Open Gate',['planks'],.6,24],['Villager Egg',['metal'],.6,26],['Elevator',['metal'],.5,27],['Soccer Ball',['metal'],.5,28]];const EGG=26,LIFT=27,BALL=28,PAD=35; // eggs and balls are only items, never blocks; an elevator in the world is 35
 const GLOW=new Set([5,14,17]);
 const isBed=v=>v>=20&&v<28,isPlant=v=>v===18||v===19,CHEST=28,OPENED=29,GLASS=30,FENCE=31,GATE=32,GATEO=33;
 const kind=v=>v>=28?v-8:v>=20?BED:v,codeOf=t=>t>=20?t+8:t; // 28 chest, 29 open chest, 30 glass in the world
 //                    // a bed is stored as 20-23 (foot) or 24-27 (head), by direction
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
-const world=new Map(),key=(x,y,z)=>x+','+y+','+z,SLOTS=[EGG,0,1,2,10,7,4,9,BED,30,31,32];
-const KEEP=[0,1,2,3,4,6,7,8,9,10,11,13,14,15,16,17,22,23,24,EGG,BED,30,31,32]; // everything that fits in the bag
-const inv=TYPES.map(()=>0),START={0:10,1:10,2:10,3:5,4:5,9:10,10:8,23:12,24:1,[EGG]:10,[BED]:1};Object.assign(inv,START);
+const world=new Map(),key=(x,y,z)=>x+','+y+','+z,SLOTS=[EGG,LIFT,BALL,0,1,2,10,9,BED,30,31,32];
+const KEEP=[0,1,2,3,4,6,7,8,9,10,11,13,14,15,16,17,22,23,24,EGG,LIFT,BALL,BED,30,31,32]; // everything that fits in the bag
+const inv=TYPES.map(()=>0),START={0:10,1:10,2:10,3:5,4:5,9:10,10:8,23:12,24:1,[EGG]:10,[LIFT]:4,[BALL]:3,[BED]:1};Object.assign(inv,START);
 let sel=EGG,shards=0;
 // guns: damage to gloomlings, seconds between shots, magazine, reload time, spread from the hip and aimed, range, zoom, kick
 const GUNS={
@@ -317,6 +317,11 @@ function fence(out,x,y,z,v,links){ // a post with rails towards its neighbours, 
   p(0,0,.42,.14,1,.58);p(.86,0,.42,1,1,.58);
   if(v===GATE){for(const h of[.3,.68])p(.14,h,.45,.86,h+.16,.55);p(.42,.3,.45,.58,.84,.55)}else for(const u of[0,.88])for(const h of[.3,.68])p(u,h,.58,u+.12,h+.16,1);
 }
+function pad(out,x,y,z){const d=inShade(x,y,z)?.6:.95,m=['metal','metal','metal'];box(out,[x,y,z],[.02,0,.02],[.98,.05,.98],m,0,d*.45);box(out,[x,y,z],[.14,.05,.14],[.86,.07,.86],m,0,d*.85)}
+function ballShape(out,R){ // a round ball from small squares, with a black patch at each of the 12 corners of an icosahedron
+  const g=1.618,V=[];for(const a of[-1,1])for(const b of[-g,g])V.push([0,a,b],[a,b,0],[b,0,a]);const L=Math.hypot(1,g),W=28,H=14,at=(i,j)=>{const a=i/W*6.2832,b=j/H*3.14159;return[Math.sin(b)*Math.cos(a),-Math.cos(b),-Math.sin(b)*Math.sin(a)]};
+  for(let i=0;i<W;i++)for(let j=0;j<H;j++){const m=at(i+.5,j+.5),k=V.some(v=>(v[0]*m[0]+v[1]*m[1]+v[2]*m[2])/L>.925)?.13:1;quad(out,0,'metal',[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)].map(p=>p.map(v=>v*R)),[[0,0],[1,0],[1,1],[0,1]],[k,k,k,k])}
+}
 function plant(out,x,y,z,t){
   const l=inShade(x,y,z)?.65:1,uv=[[0,0],[1,0],[1,1],[0,1]],s=.45;
   for(const [a,c] of[[1,1],[1,-1]])quad(out,2,tileOf(t,0),[[x-a*s,y-.5,z-c*s],[x+a*s,y-.5,z+c*s],[x+a*s,y+.45,z+c*s],[x-a*s,y+.45,z-c*s]],uv,[l,l,l,l]);
@@ -333,7 +338,7 @@ function draw(c){
   let lx=1e9,lz=1e9,deep=-9;const G=(a,b)=>{const g=ground.get(a+','+b);return g===undefined?-9:g};
   for(const k of c.keys){const i=k.indexOf(','),j=k.lastIndexOf(','),x=+k.slice(0,i),y=+k.slice(i+1,j),z=+k.slice(j+1);
     if(x!==lx||z!==lz){lx=x;lz=z;deep=Math.min(G(x,z)-1,G(x+1,z),G(x-1,z),G(x,z+1),G(x,z-1))}if(y<=deep)continue;const v=world.get(k);
-    if(isBed(v))bedHalf(out,[x,y,z],v>=24,v%4,inShade(x,y,z)?.6:1);else if(isPlant(v))plant(out,x,y,z,v);else if(v>=FENCE)fence(out,x,y,z,v);else cube(out,x,y,z,kind(v))}
+    if(isBed(v))bedHalf(out,[x,y,z],v>=24,v%4,inShade(x,y,z)?.6:1);else if(isPlant(v))plant(out,x,y,z,v);else if(v===PAD)pad(out,x,y,z);else if(v>=FENCE)fence(out,x,y,z,v);else cube(out,x,y,z,kind(v))}
   if(out.pos.length){c.mesh=new THREE.Mesh(geometry(out),MAT);scene.add(c.mesh)}
 }
 const VIEW=255,distTo=c=>Math.hypot(c.at[0]-P.x,c.at[1]-P.z);
@@ -353,6 +358,8 @@ function itemGeometry(t){
   const out=newMesh();
   if(GUNS[t]){for(const [lo,hi,c] of GUNBOX[t]){const n=out.col.length;box(out,[0,0,0],lo,hi,['metal','metal','metal'],0,1);const k=[c>>16&255,c>>8&255,c&255];for(let i=n;i<out.col.length;i++)out.col[i]*=k[i%3]/255*1.35}return geometry(out)}
   if(t===EGG){for(const [lo,hi,c] of[[[.3,.08,.3],[.7,.16,.7],0x9a6b45],[[.2,.16,.2],[.8,.55,.8],0xb98558],[[.27,.55,.27],[.73,.78,.73],0xb98558],[[.36,.78,.36],[.64,.92,.64],0xc99a78],[[.18,.3,.3],[.82,.42,.5],0x3f8a55],[[.4,.42,.18],[.62,.56,.82],0x3f8a55]]){const n=out.col.length;box(out,[0,0,0],lo,hi,['metal','metal','metal'],0,1);const k=[c>>16&255,c>>8&255,c&255];for(let i=n;i<out.col.length;i++)out.col[i]*=k[i%3]/255*1.35}return geometry(out)}
+  if(t===BALL){ballShape(out,.5);return geometry(out)}
+  if(t===LIFT){const m=['metal','metal','metal'],b=(lo,hi,d)=>box(out,[0,0,0],lo,hi,m,0,d);b([.08,0,.08],[.92,.1,.92],.5);b([.08,.9,.08],[.92,1,.92],.5);for(const x of[.1,.82])for(const z of[.1,.82])b([x,.1,z],[x+.08,.9,z+.08],.8);b([.4,.3,.4],[.6,.7,.6],1);return geometry(out)}
   if(t===FENCE-8||t===GATE-8)fence(out,0,0,0,t+8,[1,1,0,0,0,0]);
   else if(t===BED){bedHalf(out,[0,0,.5],false,0,1);bedHalf(out,[0,0,-.5],true,0,1)}
   else FACES.forEach(([,b,slot,corners,uv])=>quad(out,0,tileOf(t,slot),corners.map(c=>c.map(v=>v-.5)),corners.map(uv),[b,b,b,b]));
@@ -427,7 +434,7 @@ function hud(){
 }
 const say=t=>{$('tip').textContent=t;$('bagmsg').textContent=t};
 const RECIPES=[ // makes [item, count], needs
-  {out:[16,4],need:[[10,1]]},{out:[22,2],need:[[7,2]]},{out:[17,2],need:[[3,1],[10,1]]},{out:[BED,1],need:[[16,6]]},{out:[9,2],need:[[7,3],[3,2]]},{out:[23,6],need:[[10,1]]},{out:[24,1],need:[[10,1]]},{out:[EGG,1],need:[[3,3]]},
+  {out:[16,4],need:[[10,1]]},{out:[22,2],need:[[7,2]]},{out:[17,2],need:[[3,1],[10,1]]},{out:[BED,1],need:[[16,6]]},{out:[9,2],need:[[7,3],[3,2]]},{out:[23,6],need:[[10,1]]},{out:[24,1],need:[[10,1]]},{out:[EGG,1],need:[[3,3]]},{out:[LIFT,2],need:[[2,4],[3,1]]},{out:[BALL,1],need:[[8,2]]},
   {name:'Pickaxe',icon:3,text:'Break blocks three times faster',need:[[2,6],[3,3]],has:()=>pick,make:()=>pick=true},
   {name:'Gold Armour',icon:3,text:'Blocks every other hit',need:[[3,12]],has:()=>armor,make:()=>armor=true}];
 function drawBag(){
@@ -450,9 +457,9 @@ $('bagb').onclick=$('bagx').onclick=()=>{toggleBag();document.activeElement.blur
 
 // ---------- movement ----------
 const P={x:SPAWN.x,y:.5,z:SPAWN.z,vy:0,yaw:0,pitch:-.05,ground:false},keys={};
-const topOf=v=>isBed(v)?.0625:.5;
+const topOf=v=>isBed(v)?.0625:v===PAD?-.43:.5;
 function solid(x,y,z){
-  const X=Math.round(x),by=Math.round(y),Z=Math.round(z),v=world.get(key(X,by,Z));if(v!==undefined&&!isPlant(v)&&v!==GATEO&&(!isBed(v)||y<by+topOf(v)))return true;
+  const X=Math.round(x),by=Math.round(y),Z=Math.round(z),v=world.get(key(X,by,Z));if(v!==undefined&&!isPlant(v)&&v!==GATEO&&(!(isBed(v)||v===PAD)||y<by+topOf(v)))return true;
   const u=world.get(key(X,by-1,Z));return(u===FENCE||u===GATE)&&y<by; // fences are one and a half blocks high, too tall to jump
 }
 const surface=(X,by,Z)=>{const v=world.get(key(X,by,Z));return v===undefined||isPlant(v)||v===GATEO?by:by+topOf(v)};
@@ -465,7 +472,7 @@ function fall(o,dt){
     if(top>-99)o.y=top}
   o.vy=0;
 }
-function toSpawn(){boating=false;myBoat.visible=false;P.x=SPAWN.x;P.z=SPAWN.z;P.y=.5;P.vy=0;P.yaw=0;P.pitch=-.05;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1}
+function toSpawn(){boating=aloft=false;riding=null;myBoat.visible=false;P.x=SPAWN.x;P.z=SPAWN.z;P.y=.5;P.vy=0;P.yaw=0;P.pitch=-.05;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1}
 const ray=new THREE.Raycaster();ray.far=5;
 function aimed(ignorePlants,max=6,dir){ // walk the ray cell by cell, testing the real shape in each one
   const o=cam.position.toArray(),v=(dir||cam.getWorldDirection(new THREE.Vector3())).toArray(),c=o.map(Math.round);
@@ -487,6 +494,7 @@ const myBoat=makeBoat();myBoat.visible=false;scene.add(myBoat);
 const isWater=(x,z)=>{for(let y=-2;y<=2;y++)if(solid(x,y,z))return false;return true};
 const openWater=(x,z)=>[-.6,0,.6].every(a=>[-.6,0,.6].every(c=>isWater(x+a,z+c)));
 function toggleBoat(){
+  if(riding)return;aloft=false;
   if(boating){boating=false;myBoat.visible=false;P.vy=8.8;noise(.2,700,.25);return}
   if(P.y>4)return say('Get down to the shore first, then press B for a boat.');
   for(let d=0;d<6.5;d+=.5){const x=P.x-Math.sin(P.yaw)*d,z=P.z-Math.cos(P.yaw)*d;if(!openWater(x,z))continue;
@@ -584,7 +592,8 @@ function gunTick(dt){
   const want=g&&scoped?g.fov:keys.shift&&(keys.w||keys.s)?77:72;if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*16);cam.updateProjectionMatrix()}
   $('scope').hidden=!(scoped&&sel===32);$('aim').hidden=!$('scope').hidden;
 }
-function startMining(){if(GUNS[sel]){trigger=true;return}swing=1;if(!zap()){mining=true;prog=0;tapOn=!!aimed()}}
+function startMining(){if(GUNS[sel]){trigger=true;return}swing=1;if(kickAimed()||zap())return;mining=true;prog=0;tapOn=!!aimed();if(tapOn)skyClick=0;else{const t=performance.now();if(t-skyClick<350){skyClick=0;toggleFly()}else skyClick=t}}
+let skyClick=0;
 function stopMining(){mining=false;trigger=false;prog=0;if(tapOn){tapOn=false;tapped()}}
 
 // ---------- sound, tracers and flying bits ----------
@@ -641,6 +650,98 @@ function breakBlock(a){ // used by hands and by guns
   puff(a.p,()=>blockColor(a.t),14,.8);noise(.12,a.t===2||a.t===3||a.t===11?900:600,.3);change(list);
   const g=TYPES[kind(a.t)][3];if(g>=0)give(g,1);if(a.t===CHEST)openChest(a.p,true);
 }
+// ---------- elevators: two or more pads straight above each other are joined by cables, with a cabin that rides between them ----------
+const lifts=new Set(),cars=new Map(),beams=new THREE.Group();let riding=null,liftSeen='';scene.add(beams);
+const CABLE=new THREE.MeshBasicMaterial({color:0x23262c}),BEAM=new THREE.MeshBasicMaterial({color:0x6fe3ff,transparent:true,opacity:.28,depthTest:false,depthWrite:false}),BOX=new THREE.BoxGeometry(1,1,1);
+const cabinGeo=(()=>{const o=newMesh(),m=['metal','metal','metal'],b=(lo,hi,d)=>box(o,[0,.5,0],lo,hi,m,0,d);b([.04,.01,.04],[.96,.06,.96],.7);b([.04,2.3,.04],[.96,2.4,.96],.6);for(const x of[.04,.9])for(const z of[.04,.9])b([x,.06,z],[x+.06,2.3,z+.06],.55);b([.3,2.4,.3],[.7,2.55,.7],.4);for(const x of[.04,.93])b([x,.95,.1],[x+.03,1.02,.9],.9);return geometry(o)})();
+const stops=(x,z)=>[...lifts].map(k=>k.split(',').map(Number)).filter(p=>p[0]===x&&p[2]===z).map(p=>p[1]).sort((a,b)=>a-b);
+function wireLifts(){ // redraw cables and cabins after an elevator was placed or broken
+  const cols=new Map();for(const k of lifts){const [x,y,z]=k.split(',').map(Number),c=x+','+z;if(!cols.has(c))cols.set(c,[]);cols.get(c).push(y)}
+  for(const [c,o] of cars)if(!(cols.get(c)||[]).length||cols.get(c).length<2){scene.remove(o.m);cars.delete(c);if(riding===o)riding=null}
+  beams.clear();
+  for(const [c,ys] of cols){const [x,z]=c.split(',').map(Number);ys.sort((a,b)=>a-b);const lo=ys[0]-.5,top=ys[ys.length-1]+2.35;
+    const beam=new THREE.Mesh(BOX,BEAM);beam.scale.set(.8,60,.8);beam.position.set(x,ys[0]+20,z);beam.renderOrder=800;beams.add(beam);
+    if(ys.length<2)continue;let o=cars.get(c);if(!o){o={x,z,y:ys[0],to:ys[0],m:new THREE.Group()};o.cabin=new THREE.Mesh(cabinGeo,MAT);o.wires=new THREE.Group();o.m.add(o.cabin,o.wires);scene.add(o.m);cars.set(c,o)}
+    if(!ys.includes(o.to))o.y=o.to=ys[0];o.wires.clear();
+    for(const a of[-.47,.47])for(const b of[-.47,.47]){const w=new THREE.Mesh(BOX,CABLE);w.scale.set(.035,top-lo,.035);w.position.set(x+a,(top+lo)/2,z+b);o.wires.add(w)}
+    const w=new THREE.Mesh(BOX,CABLE);w.scale.set(1.02,.16,1.02);w.position.set(x,top,z);o.wires.add(w)}
+}
+function lineUp(q,free){ // near another elevator's column on a different floor: snap straight above or below it
+  let best=null,far=2.9;for(const k of lifts){const [x,y,z]=k.split(',').map(Number),d=Math.hypot(x-q[0],z-q[2]);if(Math.abs(y-q[1])>=3&&d<far&&free([x,q[1],z])){far=d;best=[x,q[1],z]}}return best||q}
+function liftNews(q){
+  const n=stops(q[0],q[2]).length;if(n>1){noise(.4,500,.35);return say('Elevator connected! Stand on it: Space goes up, Shift goes down.')}
+  say('Now go to another floor and put an elevator in the blue beam, straight above or below this one.');
+}
+const padUnder=()=>{const y=Math.round(P.y+.43);if(!lifts.size||Math.abs(P.y+.43-y)>.05||Math.abs(P.vy)>1.5)return null;for(const [a,b] of[[0,0],[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]]){const x=Math.round(P.x+a),z=Math.round(P.z+b);if(world.get(key(x,y,z))===PAD)return[x,y,z]}return null}; // one foot on it is enough
+function rideLift(up){ // true when the key was used by an elevator
+  if(riding)return true;const p=padUnder(),o=p&&cars.get(p[0]+','+p[2]);if(!o||boating||aloft)return false;
+  const ys=stops(p[0],p[2]),i=ys.indexOf(p[1]);let to=ys[i+(up?1:-1)];if(to===undefined&&up)to=ys[i-1];if(to===undefined)return true;
+  if([.01,.9,1.7].some(h=>solid(p[0],to-.42+h,p[2]))){say('The elevator is blocked. Make the room at the other stop two blocks high.');return true}
+  o.y=p[1];o.to=to;riding=o;noise(.5,300,.3);send({t:'lift',c:p[0]+','+p[2],y:p[1],to});return true;
+}
+function moveLifts(dt){
+  for(const o of cars.values()){if(o.y!==o.to){const d=o.to-o.y,v=6*dt;o.y=Math.abs(d)<=v?o.to:o.y+Math.sign(d)*v}o.cabin.position.set(o.x,o.y-.5,o.z)}
+  beams.visible=sel===LIFT;
+  if(riding){const o=riding,k=Math.min(1,dt*10);P.x+=(o.x-P.x)*k;P.z+=(o.z-P.z)*k;P.y=o.y-.42;P.vy=0;P.ground=true;if(o.y===o.to){P.x=o.x;P.z=o.z;riding=null;noise(.15,1300,.3)}return}
+  const p=padUnder(),c=p&&cars.has(p[0]+','+p[2])?p.join():'';if(c!==liftSeen){if(c&&!liftSeen)say('Elevator: press Space to go up or Shift to go down.');liftSeen=c}
+}
+// ---------- flying: tap Space twice, or double-click the sky ----------
+let aloft=false,spaceAt=-1e9;
+function toggleFly(){if(boating||riding)return;aloft=!aloft;P.vy=0;noise(.2,aloft?900:500,.2);say(aloft?'You are flying! Space goes up, Shift goes down. Tap Space twice to stop.':'You stopped flying.')}
+function spaceTap(){if(rideLift(true)){spaceAt=-1e9;return}const t=performance.now();if(t-spaceAt<320){spaceAt=-1e9;toggleFly()}else spaceAt=t}
+function hover(dt){
+  const v=((keys[' ']?1:0)-(keys.shift?1:0))*9*dt;P.vy=0;P.ground=false;if(!v)return;
+  if(!hits(P.x,P.y+v,P.z))P.y=Math.min(95,P.y+v);else if(v<0){aloft=false;say('You landed.')}
+}
+// ---------- soccer balls: the host moves them, everyone can push, kick and pick them up ----------
+const balls=[],BR=.3,BALLS=60,ballGeo=(()=>{const o=newMesh();ballShape(o,BR);return geometry(o)})(),feet=new Map();let ballN=1,ballSend=0;
+function addBall(x,y,z,vx=0,vy=0,vz=0,id){
+  if(id===undefined){if(balls.length>=BALLS)return null;while(balls.some(b=>b.id===ballN))ballN++;id=ballN++}
+  const b={id,x,y,z,vx,vy,vz,m:new THREE.Mesh(ballGeo,MAT)};b.m.position.set(x,y,z);scene.add(b.m);balls.push(b);return b}
+function removeBall(b){scene.remove(b.m);const i=balls.indexOf(b);if(i>=0)balls.splice(i,1)}
+function roll(b,dx,dz){const d=Math.hypot(dx,dz);if(d>1e-4)b.m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz/d,0,-dx/d),d/BR))}
+function aimBall(){ // the ball I am looking at, unless a block is in the way
+  const d=cam.getWorldDirection(new THREE.Vector3()),block=aimed(true),max=block?block.d+.35:4;let best=null,near=Math.min(4,max);
+  for(const b of balls){const x=b.m.position.x-cam.position.x,y=b.m.position.y-cam.position.y,z=b.m.position.z-cam.position.z,t=x*d.x+y*d.y+z*d.z;if(t>0&&t<near&&Math.hypot(x-d.x*t,y-d.y*t,z-d.z*t)<BR+.12){near=t;best=b}}return best}
+function kickAimed(){
+  const b=aimBall();if(!b)return false;const d=cam.getWorldDirection(new THREE.Vector3()),l=Math.hypot(d.x,d.z)||1,v=[d.x/l*13,Math.max(4.5,6+d.y*9),d.z/l*13];
+  noise(.09,350,.5);if(auth())[b.vx,b.vy,b.vz]=v;else send({t:'kick',id:b.id,v});return true}
+function takeBall(){
+  const b=aimBall();if(!b)return false;if(auth()){removeBall(b);ballSend=0;give(BALL,1);hud()}else send({t:'balltake',id:b.id});return true}
+function dropBall(a){ // onto the block I look at, or thrown when I look at the air
+  const d=cam.getWorldDirection(new THREE.Vector3());let p,v=[0,0,0];
+  if(a){const q=isPlant(a.t)?a.p:a.p.map((n,i)=>n+a.n[i]);if(solid(...q))return;p=[q[0],q[1]-.1,q[2]]}else{p=[cam.position.x+d.x*.8,cam.position.y+d.y*.8,cam.position.z+d.z*.8];v=[d.x*10,d.y*10+2,d.z*10];if(solid(...p))return}
+  if(auth()){if(!addBall(...p,...v))return say('This world already has '+BALLS+' balls. Pick one up first.');ballSend=0}else send({t:'ballnew',p,v});
+  inv[BALL]--;hud();noise(.08,420,.3);say('Walk into the ball to push it. Left-click kicks it, right-click picks it up.');
+}
+const three=l=>Array.isArray(l)&&l.length===3&&l.every(n=>Number.isFinite(n)&&Math.abs(n)<1e4);
+function ballNews(m,c){ // messages about balls between a friend and the host
+  if(m.t==='balls'){if(auth())return;const ids=new Set(m.l.map(b=>b[0]));for(const b of balls.slice())if(!ids.has(b.id))removeBall(b);for(const [id,x,y,z] of m.l){const b=balls.find(q=>q.id===id)||addBall(x,y,z,0,0,0,id);b.to=[x,y,z]}return}
+  if(m.t==='ballgot')return give(BALL,1);if(m.t==='ballfull'){give(BALL,1);return say('This world already has '+BALLS+' balls. You got yours back.')}
+  if(!hosting)return;const b=balls.find(q=>q.id===m.id);
+  if(m.t==='ballnew'){if(three(m.p)&&three(m.v)&&!addBall(...m.p,...m.v))c.send({t:'ballfull'})}
+  else if(b&&m.t==='kick'&&three(m.v))[b.vx,b.vy,b.vz]=m.v.map(n=>Math.max(-15,Math.min(15,n)));
+  else if(b&&m.t==='balltake'){removeBall(b);c.send({t:'ballgot'})}
+  ballSend=0;
+}
+function moveBalls(dt){
+  if(!balls.length&&!ballSend&&!hosting)return;
+  if(!auth()){for(const b of balls){if(!b.to)continue;const x=b.m.position.x,z=b.m.position.z,far=Math.hypot(b.to[0]-x,b.to[2]-z)>8;b.m.position.lerp(new THREE.Vector3(...b.to),far?1:Math.min(1,dt*14));roll(b,b.m.position.x-x,b.m.position.z-z);[b.x,b.y,b.z]=b.m.position.toArray()}return}
+  const all=people();for(const p of all){const o=feet.get(p.id);p.v=o?Math.min(12,Math.hypot(p.x-o.x,p.z-o.z)/Math.max(dt,.004)):0;p.v=o?o.v+(p.v-o.v)*Math.min(1,dt*8):0;feet.set(p.id,{x:p.x,z:p.z,v:p.v})}
+  for(const b of balls){
+    if(nearest(b,all).d>100)continue;
+    for(const p of all){const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);if(d<.62&&b.y>p.y-.1&&b.y<p.y+1.9){const u=d>.01?[dx/d,dz/d]:[1,0],s=Math.max(1.5,p.v*1.35),along=b.vx*u[0]+b.vz*u[1];if(along<s){b.vx+=u[0]*(s-along);b.vz+=u[1]*(s-along);if(p.v>5&&b.vy<1)b.vy=1.6}}}
+    if(solid(b.x,b.y,b.z)){b.y+=.5;b.vx=b.vy=b.vz=0}
+    const ox=b.x,oz=b.z,n=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy,b.vz)*dt/.2)),h=dt/n;let low=false;
+    for(let i=0;i<n;i++){b.vy-=17*h;
+      const x=b.x+b.vx*h;if(solid(x+Math.sign(b.vx)*BR,b.y,b.z))b.vx*=-.6;else b.x=x;const z=b.z+b.vz*h;if(solid(b.x,b.y,z+Math.sign(b.vz)*BR))b.vz*=-.6;else b.z=z;
+      const y=b.y+b.vy*h;if(b.vy>0&&solid(b.x,y+BR,b.z))b.vy*=-.5;else if(b.vy<=0&&solid(b.x,y-BR,b.z)){low=true;b.y=surface(Math.round(b.x),Math.round(y-BR),Math.round(b.z))+BR;b.vy=b.vy<-1.6?b.vy*-.58:0}else b.y=y;
+      if(b.y<-.3){b.y=-.3;b.vy=0;low=true}}
+    const k=Math.exp(-(low?1.1:.12)*dt);b.vx*=k;b.vz*=k;if(low&&Math.hypot(b.vx,b.vz)<.12)b.vx=b.vz=0;
+    b.m.position.set(b.x,b.y,b.z);roll(b,b.x-ox,b.z-oz);
+  }
+  if(hosting&&conns.length&&(ballSend-=dt)<=0){const still=balls.every(b=>!b.vx&&!b.vz&&Math.abs(b.vy)<.5);ballSend=still?.6:.08;send({t:'balls',l:balls.map(b=>[b.id,+b.x.toFixed(2),+b.y.toFixed(2),+b.z.toFixed(2)])})}
+}
 // ---------- villagers I spawn from eggs: they live around the spot where they hatched, and are saved with the world ----------
 const settlers=[],CROWD=40,SHOWN=150; // no limit with the cheat on, but only the closest ones are out at once so the game stays playable
 function settle(x,y,z,v,free){
@@ -655,22 +756,25 @@ function hatch(q){
 }
 function place(){
   if(!GUNS[sel]){ray.far=5;ray.setFromCamera({x:0,y:0},cam);const h=ray.intersectObjects(foes,true)[0],w=h&&aimed(true);if(h&&!(w&&w.d<h.distance))return talk(ownerOf(h.object))}
+  if(!GUNS[sel]&&takeBall())return;
   const a=aimed();if(a&&a.t===CHEST)return openChest(a.p);
   if(a&&(a.t===GATE||a.t===GATEO)&&!GUNS[sel]){const k=key(...a.p);world.set(k,GATE);const stuck=a.t===GATEO&&hits(P.x,P.y,P.z);world.set(k,a.t);if(stuck)return;noise(.1,700,.3);return change([[k,a.t===GATE?GATEO:GATE]])}
 if(a&&isBed(a.t)&&(!GUNS[sel]||isNight()))return sleep();
   if(GUNS[sel]){if(!(reloading>0))scoped=!scoped;return}
-  swing=1;if(!a)return;
+  swing=1;if(!a)return sel===BALL&&inv[BALL]?dropBall(null):undefined;
   if(!inv[sel])return say(sel===EGG?'Out of Villager Eggs. You can craft more from Gold Ore in your bag (E).':'Out of '+TYPES[sel][0]+'. Break some blocks to get more.');
   if(sel===EGG)return hatch(isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]));
-  const q=isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]),free=p=>{const v=world.get(key(...p));return v===undefined||v===18||v===19};
+  if(sel===BALL)return dropBall(a);
+  let q=isPlant(a.t)?a.p:a.p.map((v,i)=>v+a.n[i]);const free=p=>{const v=world.get(key(...p));return v===undefined||v===18||v===19};
+  if(sel===LIFT)q=lineUp(q,free);
   if(!free(q))return;let list=[[key(...q),codeOf(sel)]];
   if(sel===BED){ // two blocks long, one wide, with the pillow end pointing away from you
     const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),dir=Math.abs(fx)>Math.abs(fz)?(fx>0?1:3):(fz>0?2:0),h=[q[0]+DIRS[dir][0],q[1],q[2]+DIRS[dir][1]];
     if(!free(h))return say('A bed needs two empty blocks in a row.');list=[[key(...q),20+dir],[key(...h),24+dir]];
   }
   const before=list.map(([k])=>world.get(k));list.forEach(([k,v])=>world.set(k,v));const stuck=hits(P.x,P.y,P.z);
-  list.forEach(([k],i)=>before[i]===undefined?world.delete(k):world.set(k,before[i]));if(stuck)return;
-  inv[sel]--;change(list);hud();noise(.08,420,.3);if(sel===BED)say('Bed placed. Right-click it at night to sleep until morning.');
+  list.forEach(([k],i)=>before[i]===undefined?world.delete(k):world.set(k,before[i]));if(stuck&&sel!==LIFT)return;if(stuck)P.y+=.08;
+  inv[sel]--;change(list);hud();if(sel===LIFT)liftNews(q);noise(.08,420,.3);if(sel===BED)say('Bed placed. Right-click it at night to sleep until morning.');
 }
 const isNight=()=>Math.sin(clock/240*6.283)*3+.5<.3;
 function wake(text){clock=6;clearMobs(false);$('zzz').style.opacity=1;setTimeout(()=>$('zzz').style.opacity=0,700);say(text)}
@@ -852,14 +956,14 @@ function whereAmI(){const i=ISLES.find(([,x,z,R])=>Math.hypot(P.x-x,P.z-z)<R);if
 // ---------- block changes, shared with everyone in the room ----------
 const edits=new Map(),original=new Map(),fuses=new Map();
 function change(list,remote){
-  const dirty=new Set();
+  const dirty=new Set();let wires=false;
   for(const [k,v] of list){const [x,y,z]=k.split(',').map(Number),col=x+','+z;
     if(!original.has(k))original.set(k,world.has(k)?world.get(k):null);
-    if(v===null)world.delete(k);else world.set(k,v);edits.set(k,v);if(!opaque(v===null?undefined:v))lower(col,y);
+    if(v===null)world.delete(k);else world.set(k,v);edits.set(k,v);if(v===PAD){lifts.add(k);wires=true}else if(lifts.delete(k))wires=true;if(!opaque(v===null?undefined:v))lower(col,y);
     const c=chunk(chunkOf(x,z));v===null?c.keys.delete(k):c.keys.add(k);
     let top=Math.max(tops.has(col)?tops.get(col):-9,y);while(top>-9&&!occupied(x,top,z))top--;tops.set(col,top);
     for(let a=-1;a<2;a++)for(let d=-1;d<2;d++)dirty.add(chunkOf(x+a,z+d))}
-  dirty.forEach(n=>{const c=chunks.get(n);if(!c)return;if(!loading&&distTo(c)<VIEW)draw(c);else c.dirty=true});
+  dirty.forEach(n=>{const c=chunks.get(n);if(!c)return;if(!loading&&distTo(c)<VIEW)draw(c);else c.dirty=true});if(wires)wireLifts();
   const found=shardKeys.filter(k=>world.get(k)!==5).length;
   if(found!==shards){if(found>shards)say(found===shardKeys.length?'All '+found+' shards! You restored the sky. Keep building.':'Shard found! '+(shardKeys.length-found)+' to go.');shards=found;hud()}
   if(!remote)send({t:'edit',list});
@@ -871,7 +975,7 @@ const store=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage
 const myThings=()=>({inv:cheat?realInv:inv,cheat,ammo,pick,armor,maxH,slots:SLOTS,hearts,clock:Math.round(clock),sel,p:[P.x,boating?-.9:P.y,P.z,P.yaw,P.pitch].map(v=>+v.toFixed(2))});
 function save(){
   if(guest){if(ready&&room)store('shardisles-visit-'+room,JSON.stringify(myThings()));return} // in a friend's room only my own things are kept
-  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,folk:settlers.map(q=>[q.x,q.y,q.z,q.v]),...myThings()});
+  const list=[...edits].filter(([k,v])=>original.get(k)!==v),d=JSON.stringify({list,folk:settlers.map(q=>[q.x,q.y,q.z,q.v]),balls:balls.map(b=>[b.x,b.y,b.z].map(v=>+v.toFixed(2))),...myThings()});
   if(d===lastSave)return;
   try{localStorage.setItem(SAVE,d);lastSave=d;saveBroken=false;$('saved').textContent='Saved';$('saved').style.opacity=1;setTimeout(()=>$('saved').style.opacity=0,900)}
   catch(e){if(!saveBroken)say('Autosave is not working: this browser is blocking storage, or it is full.');saveBroken=true}
@@ -884,13 +988,13 @@ function readSave(){
   const old=load(OLD_SAVE);if(!old)return null; // made before the islands grew: keep the items, start on the new land
   const beds=Array.isArray(old.inv)?Math.max(1,old.inv[BED]||0):1;if(Array.isArray(old.inv))old.inv[BED]=beds;return{...old,list:[],p:[SPAWN.x,.5,SPAWN.z,0,-.05],moved:'moved'};
 }
-function swapWorld(list){clearMobs(true);settlers.length=0;const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
+function swapWorld(list){clearMobs(true);settlers.length=0;balls.slice().forEach(removeBall);const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
-  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);if(Array.isArray(d.folk))for(const q of d.folk)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[3]>=0)settle(q[0],q[1],q[2],q[3]|0,true);return d.moved||true;
+  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);if(Array.isArray(d.balls))for(const q of d.balls)if(three(q))addBall(...q);if(Array.isArray(d.folk))for(const q of d.folk)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[3]>=0)settle(q[0],q[1],q[2],q[3]|0,true);return d.moved||true;
 }
 function wear(d){ // put back my items, hearts and place
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
-  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i))){d.slots.forEach((v,i)=>SLOTS[i]=v);const g=SLOTS.indexOf(3);if(!(d.inv&&d.inv[EGG]>=0)&&!SLOTS.includes(EGG)&&g>=0)SLOTS[g]=EGG} // older saves get the eggs in the Gold Ore slot
+  pick=!!d.pick;armor=!!d.armor;maxH=Math.max(5,Math.min(10,d.maxH||5));hearts=Math.max(1,Math.min(maxH,d.hearts||5));if(Array.isArray(d.slots)&&d.slots.length===12&&d.slots.every(i=>KEEP.includes(i))){d.slots.forEach((v,i)=>SLOTS[i]=v);for(const [t,was] of[[EGG,3],[LIFT,7],[BALL,4]]){const g=SLOTS.indexOf(was);if(!(d.inv&&d.inv[t]>=0)&&!SLOTS.includes(t)&&g>=0)SLOTS[g]=t}} // older saves get new items in the slots of Gold Ore, Sand and Ice
  if(SLOTS.includes(d.sel))sel=d.sel;
   boating=false;myBoat.visible=false;[P.x,P.y,P.z,P.yaw,P.pitch]=d.p;P.vy=0;while(hits(P.x,P.y,P.z)&&P.y<60)P.y+=1;cheat=!!d.cheat;realInv=cheat?inv.slice():null;
 }
@@ -965,6 +1069,8 @@ function receive(m,c){
   if(m.t==='edit'){change(m.list,true);for(const [k,v] of m.list)if(v===null&&fuses.has(k)){scene.remove(fuses.get(k).m);fuses.delete(k)}}
   else if(m.t==='shot'){if(auth())alarm(m.a,m.b);const a=new THREE.Vector3(...m.a),d=a.distanceTo(cam.position);tracer(a,new THREE.Vector3(...m.b));bang(m.w,Math.max(0,1-d/160)**2)}
   else if(m.t==='mobs')showMobs(m.l);
+  else if(/^ball|^kick$/.test(m.t))return ballNews(m,c);
+  else if(m.t==='lift'){const o=cars.get(m.c);if(o&&o!==riding&&[m.y,m.to].every(y=>world.get(m.c.replace(',',','+y+','))===PAD)){o.y=m.y;o.to=m.to}}
   else if(m.t==='egg'){if(hosting&&[m.x,m.y,m.z].every(Number.isFinite)&&!settle(m.x,m.y,m.z,undefined,m.free===true))c.send({t:'crowded'});return}
   else if(m.t==='crowded'){inv[EGG]++;hud();return say('This world already has '+CROWD+' spawned villagers. You got your egg back.')}
   else if(m.t==='mobhit'){const f=auth()&&foes.find(q=>q.mid===m.id);if(f){blink(f);harm(f,+m.n||1,+m.dx||0,+m.dz||0,m.by)}}
@@ -1052,7 +1158,7 @@ function sync(dt){if(hosting&&(timeIn-=dt)<=0){timeIn=4;send({t:'time',clock})}
 if(/claude/.test(location.hostname))$('mp').hidden=true;
 $('brk').onpointerdown=startMining;$('brk').onpointerup=$('brk').onpointerleave=$('brk').onpointercancel=stopMining;
 $('put').onclick=place;
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k===' ')e.preventDefault();if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&(k==='e'||k==='c'||k==='escape'&&panelOpen()))return toggleBag();if(panelOpen())return;keys[k]=true;const j='1234567890-='.indexOf(k);if(j>=0){sel=SLOTS[j];hud()}if(!e.repeat&&!e.ctrlKey&&!e.metaKey){if(k==='b')toggleBoat();if(k==='m')toggleMap();if(k===' '&&boating)toggleBoat()}if(k==='r')reload();if(k==='q'){const g=SLOTS.filter(i=>GUNS[i]);if(g.length){sel=g[(g.indexOf(sel)+1)%g.length];hud()}}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k===' ')e.preventDefault();if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&(k==='e'||k==='c'||k==='escape'&&panelOpen()))return toggleBag();if(panelOpen())return;keys[k]=true;const j='1234567890-='.indexOf(k);if(j>=0){sel=SLOTS[j];hud()}if(!e.repeat&&!e.ctrlKey&&!e.metaKey){if(k==='b')toggleBoat();if(k==='m')toggleMap();if(k===' ')boating?toggleBoat():spaceTap();if(k==='shift'&&!keys.w&&!keys.a&&!keys.s&&!keys.d)rideLift(false)}if(k==='r')reload();if(k==='q'){const g=SLOTS.filter(i=>GUNS[i]);if(g.length){sel=g[(g.indexOf(sel)+1)%g.length];hud()}}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('wheel',e=>{if(panelOpen())return;const n=SLOTS.length;sel=SLOTS[(SLOTS.indexOf(sel)+(e.deltaY>0?1:n-1))%n];hud()},{passive:true});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -1080,21 +1186,23 @@ cv.onpointercancel=()=>{drag=null;stopMining()};
 let last=performance.now();
 function frame(now){
   const dt=Math.max(0,Math.min(.033,(now-last)/1000));last=now;
-  const f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0),v=(scoped?2.4:keys.shift?7:4.3)*dt/(f&&r?1.414:1),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
+  const f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0),v=(scoped?2.4:aloft?11:keys.shift?7:4.3)*dt/(f&&r?1.414:1),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
   const nx=P.x+(-sn*f+cs*r)*v,nz=P.z+(-cs*f-sn*r)*v;
-  if(boating)row(dt,f);else{
+  if(boating)row(dt,f);else if(!riding){
+  if(P.ground&&(hits(nx,P.y,P.z)||hits(P.x,P.y,nz))&&!hits(P.x,P.y+.08,P.z)&&(!hits(nx,P.y+.08,P.z)||!hits(P.x,P.y+.08,nz)))P.y+=.08; // step up onto an elevator
   if(!hits(nx,P.y,P.z))P.x=nx;if(!hits(P.x,P.y,nz))P.z=nz;
-  if(keys[' ']&&P.ground)P.vy=P.y<-.6?8.8:7.5;
-  fall(P,dt);
+  if(aloft)hover(dt);else{if(keys[' ']&&P.ground&&!(padUnder()&&liftSeen))P.vy=P.y<-.6?8.8:7.5;
+  fall(P,dt)}
   if(P.y<-1){P.y=-1;P.vy=Math.max(0,P.vy);P.ground=true}
   }
+  moveLifts(dt);moveBalls(dt);
   const bob=Math.sin(now/600)*.05;if(boating){myBoat.position.set(P.x,-.12+bob,P.z);myBoat.rotation.set(Math.sin(now/800)*.02,boatYaw,Math.sin(now/700)*.03)}
   cam.position.set(P.x,P.y+1.55+(boating?bob:0),P.z);cam.rotation.set(P.pitch,P.yaw,0);cam.updateMatrixWorld();
   stream(5);weather(now);mine(dt);gunTick(dt);flying(dt);drawMaps(dt);drawLook();if((saveIn-=dt)<=0){saveIn=5;save()}world_time(dt);effects(dt);dropStale();sync(dt);whereAmI();drawHand(dt,(f||r)&&P.ground,now);
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
 const welcome=restore(),lastRoom=stored('shardisles-room');if(/^[a-z0-9]{1,8}$/.test(lastRoom||'')){$('code').value=lastRoom;setTimeout(()=>{if(!peer)join(lastRoom,4)},300)} // I was in a friend's room: go straight back
-whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Right-click the ground with a Villager Egg (slot 1) to spawn a villager. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
+whereAmI();stream(900);hud();if(welcome==='slid')say('Home Island grew and the other islands moved out. Your buildings and items came along. Click the game to play.');else if(welcome==='moved')say('The islands grew! Your items came with you, and this is a fresh, bigger world to build in. Click the game to play.');else if(welcome)say('Welcome back! Your world was loaded. Click the game to play.');else say('Click the game to capture your mouse. WASD to move, Shift to run, Space to jump. Tap Space twice to fly. Slot 1 spawns villagers, slot 2 is an elevator, slot 3 is a soccer ball. Bed in slot 9, guns in the last three slots (or press Q). E opens your bag, B at the beach for a boat, M for the map.');requestAnimationFrame(frame);
 </script>
 </body>
 </html>
