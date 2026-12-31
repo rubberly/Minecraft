@@ -45,7 +45,7 @@ button:hover{background:#7d88be}
 <div id="game"><div id="hud"><b id="stats"></b> <span id="saved"></span><div id="tip">Building the islands…</div></div><div id="aim"></div>
 <div id="mp"><label id="namebox">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="lookb">My look</button> <button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="leave" hidden>Leave room</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
 <canvas id="mini" width="132" height="132" role="button" aria-label="Open the map"></canvas><div id="mapbox" hidden><div>World map · M to close</div><canvas id="map" width="900" height="900"></canvas></div><div id="scope" hidden></div><div id="bag" class="panel" hidden><div role="dialog" aria-label="Bag and crafting"><button id="bagx" style="float:right">Close (E)</button><h2>Bag</h2><p>Click something to put it in the selected hotbar slot.</p><div id="items"></div><button id="cheatoff" hidden>Turn off cheat</button><h2>Crafting</h2><p id="bagmsg"></p><div id="recipes"></div></div></div><div id="lookp" class="panel" hidden><div role="dialog" aria-label="My look"><button id="lookx" style="float:right">Done</button><h2>My look</h2><p>Friends see you like this.</p><div id="lookbody"><canvas id="face" width="200" height="300"></canvas><div id="parts"></div></div><button id="dice">Surprise me</button></div></div>
-<div id="cheatp" class="panel" hidden><div role="dialog" aria-label="Turn on cheat"><h2>Turn on cheat?</h2><p>You found the secret! The cheat gives you infinite blocks of everything. You can turn it off again in your bag.</p><button id="cheaty">Turn on cheat</button><button id="cheatn">No thanks</button></div></div><div id="zzz"></div>
+<div id="cheatp" class="panel" hidden><div role="dialog" aria-label="Turn on cheat"><h2>Turn on cheat?</h2><p>You found the secret! The cheat gives you infinite blocks of everything, and you can spawn infinite villagers. You can turn it off again in your bag.</p><button id="cheaty">Turn on cheat</button><button id="cheatn">No thanks</button></div></div><div id="zzz"></div>
 <div id="bar"><div id="held"></div>
 <div id="stack"><div id="hearts"></div><div id="blocks"></div></div>
 <div class="row touch"><button data-k="w" aria-label="Forward">▲</button><button data-k="s" aria-label="Back">▼</button><button data-k="a" aria-label="Left">◀</button><button data-k="d" aria-label="Right">▶</button><button data-k=" ">Jump</button><button id="brk">Break / shoot</button><button id="put">Place / aim</button><button id="rel">Reload</button><button id="boat">Boat</button><button id="mapb">Map</button><button data-k="shift">Run</button></div></div></div>
@@ -642,15 +642,15 @@ function breakBlock(a){ // used by hands and by guns
   const g=TYPES[kind(a.t)][3];if(g>=0)give(g,1);if(a.t===CHEST)openChest(a.p,true);
 }
 // ---------- villagers I spawn from eggs: they live around the spot where they hatched, and are saved with the world ----------
-const settlers=[],CROWD=40;
-function settle(x,y,z,v){
-  if(settlers.length>=CROWD)return false;
+const settlers=[],CROWD=40,SHOWN=150; // no limit with the cheat on, but only the closest ones are out at once so the game stays playable
+function settle(x,y,z,v,free){
+  if(!free&&settlers.length>=CROWD)return false;
   if(v===undefined){const t=VILLAGES.reduce((m,q)=>Math.hypot(q.x-x,q.z-z)<Math.hypot(m.x-x,m.z-z)?q:m),same=HOMES.map((h,i)=>i).filter(i=>HOMES[i].cls===t.cls);v=same[Math.random()*same.length|0]+HOMES.length*(Math.random()*3|0)} // dressed like the nearest village
   settlers.push({x,y,z,v,mob:null});spawnA=0;return true;
 }
 function hatch(q){
   const y=q[1]-.5;if(hits(q[0],y,q[2]))return say('There is no room for a villager there.');
-  if(auth()){if(!settle(q[0],y,q[2]))return say('You already have '+CROWD+' spawned villagers. That is the most this world can hold.')}else send({t:'egg',x:q[0],y,z:q[2]});
+  if(auth()){if(!settle(q[0],y,q[2],undefined,cheat))return say('You already have '+CROWD+' spawned villagers. Turn on the cheat to spawn as many as you like.')}else send({t:'egg',x:q[0],y,z:q[2],free:cheat});
   inv[EGG]--;hud();noise(.12,1400,.3);puff([q[0],y+.8,q[2]],()=>0xf4e6c8,14,.6);say('You spawned a villager!');
 }
 function place(){
@@ -684,13 +684,28 @@ const U=.05625,skins={},boxes={};
 const skinOf=(id,w,h,fn,glow)=>{if(!skins[id]){const map=pixelTexture(w,h,fn);skins[id]=new THREE.MeshLambertMaterial(glow?{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.45}:{map})}return skins[id]};
 function piece(g,w,h,d,m,x,y,z,drop){ // a box hanging from a joint, sizes in pixels
   const n=w+','+h+','+d,j=new THREE.Group(),b=new THREE.Mesh(boxes[n]=boxes[n]||new THREE.BoxGeometry(w*U,h*U,d*U),m);b.position.y=drop*U;j.position.set(x*U,y*U,z*U);j.add(b);g.add(j);return j}
+const fused={};
+function fuse(g,id){ // melt everything but the swinging arms and legs into one mesh with one texture, so big crowds draw fast
+  const limbs=[...g.arms,...g.legs],still=g.children.filter(j=>!limbs.includes(j));
+  if(!fused[id]){
+    const mats=[...new Set(g.children.flatMap(j=>j.children[0].material))],cv=document.createElement('canvas'),W=cv.width=16*mats.length;cv.height=16;const x=cv.getContext('2d');mats.forEach((m,i)=>x.drawImage(m.map.image,i*16,0));
+    const map=new THREE.CanvasTexture(cv),old=mats[0].map;map.magFilter=old.magFilter;map.minFilter=THREE.NearestFilter;map.generateMipmaps=false;map.encoding=old.encoding;
+    const m=new THREE.MeshLambertMaterial(mats[0].emissiveMap?{map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:mats[0].emissiveIntensity}:{map});
+    const join=list=>{const P=[],N=[],T=[],I=[];for(const [b,off] of list){const q=b.geometry,p=q.attributes.position,n=q.attributes.normal,t=q.attributes.uv,at=P.length/3;
+        for(let i=0;i<p.count;i++){const c=Array.isArray(b.material)?b.material[i>>2]:b.material,k=mats.indexOf(c),im=c.map.image,e=.02;P.push(p.getX(i)+off.x,p.getY(i)+off.y,p.getZ(i)+off.z);N.push(n.getX(i),n.getY(i),n.getZ(i));T.push((k*16+e+t.getX(i)*(im.width-2*e))/W,1-(e+(1-t.getY(i))*(im.height-2*e))/16)}
+        for(let i=0;i<q.index.count;i++)I.push(at+q.index.getX(i))}
+      const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(P,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));r.setAttribute('uv',new THREE.Float32BufferAttribute(T,2));r.setIndex(I);return r};
+    fused[id]={m,body:join(still.map(j=>[j.children[0],j.position.clone().add(j.children[0].position)])),limbs:limbs.map(j=>join([[j.children[0],{x:0,y:0,z:0}]]))};
+  }
+  const f=fused[id];still.forEach(j=>g.remove(j));limbs.forEach((j,i)=>{j.children[0].geometry=f.limbs[i];j.children[0].material=f.m});g.add(new THREE.Mesh(f.body,f.m));return g;
+}
 function humanoid(o){
   const g=new THREE.Group(),id=JSON.stringify(o),S=(n,w,h,fn)=>skinOf(id+n,w,h,fn,o.glow),mat=(n,hex,s)=>S(n,8,12,(x,y)=>grain(hex,x,y,s,.16));
   const top=o.style===2||o.style===3?o.skin:o.hair,face=S('f',8,8,(x,y)=>y<2||y<3&&x%7===0?shade(top,1):y===4&&(x===1||x===6)?shade(o.white||0xffffff,1):y===4&&(x===2||x===5)?shade(o.eye,1):y===6&&x>2&&x<5?shade(o.skin,.6):grain(o.skin,x,y,71,.08));
   const side=S('s',8,8,(x,y)=>y<3?grain(top,x,y,72,.2):grain(o.skin,x,y,73,.08)),hair=mat('h',o.hair,74),skin=mat('k',o.skin,75),shirt=mat('t',o.shirt,76);
   const limb=S('l',4,12,(x,y)=>y<(o.sleeve||4)?grain(o.shirt,x,y,77,.16):grain(o.skin,x,y,78,.1)),leg=S('g',4,12,(x,y)=>y>9?shade(o.shoe,1):grain(o.pants,x,y,79,.16));
   const crownless=o.style===2||o.style===3;
-  g.head=piece(g,8,8,8,[side,side,crownless?skin:hair,skin,side,face],0,24,0,4);piece(g,8,12,4,shirt,0,18,0,0); // the face looks along -z
+  piece(g,8,8,8,[side,side,crownless?skin:hair,skin,side,face],0,24,0,4);piece(g,8,12,4,shirt,0,18,0,0); // the face looks along -z
   g.arms=[piece(g,4,12,4,limb,-6,23,0,-5),piece(g,4,12,4,limb,6,23,0,-5)];g.legs=[piece(g,3.9,12,3.9,leg,-2,12,0,-6),piece(g,3.9,12,3.9,leg,2,12,0,-6)];
   if(o.style===1){piece(g,8.6,11,2,hair,0,26.5,4,0);piece(g,1,9,6,hair,-4.4,27,1.5,0);piece(g,1,9,6,hair,4.4,27,1.5,0)}
   if(o.style===2)piece(g,2,3,9,hair,0,33.4,0,0);
@@ -701,7 +716,7 @@ function humanoid(o){
   if(o.hat==='crown'){piece(g,8.8,2,8.8,gold(),0,32.4,0,0);for(const a of[-3.4,3.4])for(const c of[-3.4,3.4])piece(g,2,2.4,2,gold(),a,34.4,c,0);piece(g,2,3,2,gold(),0,34.6,-3.4,0)}
   if(o.hat==='top'){piece(g,12,1,12,black(),0,32.3,0,0);piece(g,8.2,8,8.2,black(),0,36.6,0,0);piece(g,8.4,1.5,8.4,mat('band',0xb03a3a,84),0,33.6,0,0);g.tall=.35}
   if(o.hat==='ears')for(const a of[-2.7,2.7])piece(g,2.6,3,1.6,hair,a,33.4,0,0);
-  g.step=0;return g;
+  g.step=0;return fuse(g,id);
 }
 const BEASTS={ // body size, body height, leg length, head size and place, colours
   pig:{body:[10,8,16],y:10,leg:6,head:[8,8,8],at:[12,-11],col:0xee9f9c,face:0xee9f9c,foot:0xc97f7c},
@@ -790,7 +805,8 @@ function mobTick(dt){
       if(k)spawnMob(k[Math.random()*k.length|0],0,q[0],q[1],q[2])}
     PENS.forEach((q,i)=>{if(performance.now()<q.wait||nearest(q,all).d>70)return;const n=foes.filter(f=>f.pen===i).length;if(n>=3){q.full=true;return}if(q.full){q.full=false;q.wait=performance.now()+90000;return}
       const f=spawnMob(q.kind,0,q.x+n*1.6-1.6,q.y,q.z);f.pen=i});
-    for(const q of settlers){if(q.mob&&!foes.includes(q.mob))q.mob=null;if(q.mob||nearest(q,all).d>80)continue;let y=q.y;for(let k=0;k<40&&hits(q.x,y,q.z);k++)y++;q.mob=spawnMob('villager',q.v,q.x,y,q.z);q.mob.base=q}
+    const close=settlers.map(q=>[nearest(q,all).d,q]).filter(e=>e[0]<=80||e[1].mob).sort((a,b)=>a[0]-b[0]),alive=new Set(foes);
+    for(let n=close.length-1;n>=0;n--){const [d,q]=close[n];if(q.mob&&!alive.has(q.mob))q.mob=null;if(q.mob&&n>=SHOWN+10){dropMob(q.mob);q.mob=null}if(q.mob||d>80||n>=SHOWN)continue;let y=q.y;for(let k=0;k<40&&hits(q.x,y,q.z);k++)y++;q.mob=spawnMob('villager',q.v,q.x,y,q.z);q.mob.base=q}
     HOMES.forEach((h,i)=>{if(nearest(h,all).d>80)return;for(let n=0;n<family(h);n++){if(h.mobs[n]&&!foes.includes(h.mobs[n]))h.mobs[n]=null;if(h.mobs[n]||performance.now()<(h.wait[n]||0))continue;
       const v=i+n*HOMES.length,q=spotOf(v);let y=h.y;for(let k=0;k<6&&hits(q[0],y,q[1]);k++)y++;h.mobs[n]=spawnMob('villager',v,q[0],y,q[1])}})}
   for(const f of foes.slice()){
@@ -870,7 +886,7 @@ function readSave(){
 }
 function swapWorld(list){clearMobs(true);settlers.length=0;const keep=new Set(list.map(([k])=>k));loading=true;change([...original].filter(([k])=>!keep.has(k)),true);edits.clear();change(list,true);loading=false}
 function restore(){
-  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);if(Array.isArray(d.folk))for(const q of d.folk)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[3]>=0)settle(q[0],q[1],q[2],q[3]|0);return d.moved||true;
+  const d=readSave();swapWorld(d?d.list:[]);if(!d)return false;if(d.clock>=0)clock=d.clock%240;wear(d);if(Array.isArray(d.folk))for(const q of d.folk)if(Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[3]>=0)settle(q[0],q[1],q[2],q[3]|0,true);return d.moved||true;
 }
 function wear(d){ // put back my items, hearts and place
   TYPES.forEach((_,i)=>{if(d.inv&&d.inv[i]>=0)inv[i]=d.inv[i]});for(const i in GUNS)if(d.ammo&&d.ammo[i]>=0)ammo[i]=Math.min(GUNS[i].mag,d.ammo[i]);
@@ -949,7 +965,7 @@ function receive(m,c){
   if(m.t==='edit'){change(m.list,true);for(const [k,v] of m.list)if(v===null&&fuses.has(k)){scene.remove(fuses.get(k).m);fuses.delete(k)}}
   else if(m.t==='shot'){if(auth())alarm(m.a,m.b);const a=new THREE.Vector3(...m.a),d=a.distanceTo(cam.position);tracer(a,new THREE.Vector3(...m.b));bang(m.w,Math.max(0,1-d/160)**2)}
   else if(m.t==='mobs')showMobs(m.l);
-  else if(m.t==='egg'){if(hosting&&[m.x,m.y,m.z].every(Number.isFinite)&&!settle(m.x,m.y,m.z))c.send({t:'crowded'});return}
+  else if(m.t==='egg'){if(hosting&&[m.x,m.y,m.z].every(Number.isFinite)&&!settle(m.x,m.y,m.z,undefined,m.free===true))c.send({t:'crowded'});return}
   else if(m.t==='crowded'){inv[EGG]++;hud();return say('This world already has '+CROWD+' spawned villagers. You got your egg back.')}
   else if(m.t==='mobhit'){const f=auth()&&foes.find(q=>q.mid===m.id);if(f){blink(f);harm(f,+m.n||1,+m.dx||0,+m.dz||0,m.by)}}
   else if(m.t==='killed'){const f=foes.find(q=>q.mid===m.id);if(f)dropMob(f);killed(m,!!peer&&m.by===peer.id)}
@@ -1016,7 +1032,7 @@ const lookOf=k=>({skin:PAL.skin[k[0]],hair:PAL.hair[k[1]],shirt:PAL.shirt[k[2]],
 let myLook=null,armTone=0xc68e6c;try{myLook=goodLook(localStorage.getItem('shardisles-look'))}catch(e){}
 function setMyLook(k){myLook=k;armTone=PAL.skin[k[0]];try{localStorage.setItem('shardisles-look',k)}catch(e){}}
 setMyLook(myLook||'20'+(Math.random()*10|0)+'0000');
-function dress(g,k){if(g.look===k)return;g.look=k;for(const c of[...g.children])if(c!==g.gunMesh)g.remove(c);const n=humanoid(lookOf(k));for(const c of[...n.children])g.add(c);g.head=n.head;g.arms=n.arms;g.legs=n.legs;g.tall=n.tall}
+function dress(g,k){if(g.look===k)return;g.look=k;for(const c of[...g.children])if(c!==g.gunMesh)g.remove(c);const n=humanoid(lookOf(k));for(const c of[...n.children])g.add(c);g.arms=n.arms;g.legs=n.legs;g.tall=n.tall}
 let shop=null;
 function drawLook(){ // the turning figure in the My look panel
   if($('lookp').hidden){return}
