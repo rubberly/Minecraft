@@ -248,9 +248,12 @@ function house(x,z,dir,cls,wall,roof){
   at(1-s,s-1,f+1,24+(dir+2)%4);at(2-s,s-1,f+1,20+(dir+2)%4);at(1-s,1-s,f+1,17);at(s,1,f+3,17);
   if(rich){for(let i=0;i<4;i++){for(let y=f+1;y<=f+1+i;y++)at(s-1-i,1-s,y,16);at(s-1-i,1-s,f+5,null)} // stairs to the upper floor
     at(1-s,1-s,f+6,17);at(1-s,s-1,f+6,17);at(1-s,0,f+6,CHEST);LOOT.push([x+ox*(1-s),f+6,z+oz*(1-s)])}
-  HOMES.push({x,z,y:f+.5,s,cls,door:[x+ox*(s+2),z+oz*(s+2)],mob:null,wait:0});
+  HOMES.push({x,z,y:f+.5,s,cls,door:[x+ox*(s+2),z+oz*(s+2)],mobs:[],wait:[]});
 }
 for(const v of TOWNS)village(...v);
+// a family lives in every house: villager number v is member floor(v/houses) of house v%houses, and the third one is a child
+const homeOf=v=>HOMES[v%HOMES.length],memberOf=v=>v/HOMES.length|0,family=h=>h.cls==='rich'?4:3,isChild=v=>memberOf(v)===2;
+const spotOf=v=>{const h=homeOf(v),k=(h.s-.8)/(family(h)-1)*memberOf(v)/(h.s+2);return[h.x+(h.door[0]-h.x)*k,h.z+(h.door[1]-h.z)*k]}; // where each one stands indoors
 
 // ---------- treasure chests: opened ones stay open for everyone ----------
 const chestSpots=[...LOOT];
@@ -546,7 +549,7 @@ function hurtFoe(f,n,dx,dz){
 function harm(f,n,dx,dz,by){ // runs on the host
   f.hp-=n;const b=f.body,l=Math.hypot(dx,dz)||1,x=b.x+dx/l*.5,z=b.z+dz/l*.5;if(!hits(x,b.y,z)&&footing(x,b.y,z)){b.x=x;b.z=z}if(b.ground)b.vy=3.5;
   f.scare=5;f.from=[b.x-dx/l*4,b.z-dz/l*4];if(f.hp>0)return by||noise(.08,500,.25);
-  const m={t:'killed',by,k:f.mob,v:f.v,p:[b.x,b.y+.7,b.z]};if(f.mob==='villager'&&HOMES[f.v])HOMES[f.v].wait=performance.now()+120000;
+  const m={t:'killed',by,k:f.mob,v:f.v,p:[b.x,b.y+.7,b.z]};if(f.mob==='villager')homeOf(f.v).wait[memberOf(f.v)]=performance.now()+60000;
   dropMob(f);send(m);killed(m,by===null);
 }
 function killed(m,mine){
@@ -718,8 +721,8 @@ const biomeAt=(x,z)=>{const i=ISLES.find(q=>Math.hypot(x-q[1],z-q[2])<q[3]+6);re
 let mobN=1;
 function makeMob(kind,v,id,x,y,z){
   let g;if(kind==='gloomling'){const m=MONSTERS[v]||MONSTERS[0];g=humanoid({...m.look,glow:1})}
-  else if(kind==='villager'){const c=(HOMES[v]||{}).cls||'mid',tone={skin:[0xc99a78,0x8f5f42,0xe0b592][v%3],hair:[0x4a2f1c,0x1f1a18,0x9a6a35][v%3],eye:0x3c6e3a,nose:1,sleeve:9,style:v%4===1?1:0};
-    g=humanoid(c==='rich'?{...tone,shirt:[0x5b2d82,0x1f3f7a,0x7a1f35][v%3],pants:0x26222e,shoe:0xf0c33c,hat:v%3?'top':'crown',apron:0xe8c95a}:c==='poor'?{...tone,shirt:[0x7a5f42,0x6b6a4a,0x80604f][v%3],pants:0x57452f,shoe:0x8f5f42,hat:'straw'}:{...tone,shirt:[0x3f6b4f,0x4f5f8c,0x8a3f3f][v%3],pants:0x4b3a2c,shoe:0x2c211a,hat:v%2?'cap':'straw',apron:[0xd8cfb8,0x5f8c70,0x7d8cc0][v%3]})}
+  else if(kind==='villager'){const c=homeOf(v).cls,tone={skin:[0xc99a78,0x8f5f42,0xe0b592][v%3],hair:[0x4a2f1c,0x1f1a18,0x9a6a35][v%3],eye:0x3c6e3a,nose:1,sleeve:9,style:v%4===1?1:0};
+    g=humanoid(c==='rich'?{...tone,shirt:[0x5b2d82,0x1f3f7a,0x7a1f35][v%3],pants:0x26222e,shoe:0xf0c33c,hat:v%3?'top':'crown',apron:0xe8c95a}:c==='poor'?{...tone,shirt:[0x7a5f42,0x6b6a4a,0x80604f][v%3],pants:0x57452f,shoe:0x8f5f42,hat:'straw'}:{...tone,shirt:[0x3f6b4f,0x4f5f8c,0x8a3f3f][v%3],pants:0x4b3a2c,shoe:0x2c211a,hat:v%2?'cap':'straw',apron:[0xd8cfb8,0x5f8c70,0x7d8cc0][v%3]});if(isChild(v))g.scale.setScalar(.62)}
   else g=beast(kind);
   Object.assign(g,{mob:kind,v,mid:id,hp:HP[kind],red:0,rest:Math.random()*3,scare:0,body:{x,y,z,vy:0,ground:true}});g.position.set(x,y,z);scene.add(g);foes.push(g);return g;
 }
@@ -751,12 +754,12 @@ function alarm(a,b){ // a shot was fired: villagers near the shooter or near whe
     if(near<8||f.mob==='villager'&&Math.hypot(x-a[0],z-a[2])<24){f.scare=5+Math.random()*3;f.from=[a[0],a[2]];f.enter=0}}
 }
 function wander(f,dt){ // animals and villagers: stroll, pause, run from danger; villagers go home at night
-  const b=f.body,home=f.mob==='villager'?HOMES[f.v]:null;f.rest-=dt;
+  const b=f.body,home=f.mob==='villager'?homeOf(f.v):null;f.rest-=dt;
   if(f.scare>0){f.scare-=dt;if(home&&Math.max(Math.abs(b.x-home.x),Math.abs(b.z-home.z))<home.s+.4)return stepMob(f,dt,home.x,home.z,0);return stepMob(f,dt,b.x*2-f.from[0],b.z*2-f.from[1],4.2)}
   if(home){const dx=b.x-home.x,dz=b.z-home.z,inside=Math.max(Math.abs(dx),Math.abs(dz))<home.s+.4,atDoor=Math.hypot(b.x-home.door[0],b.z-home.door[1])<1;
-    if(isNight()){if(inside)return stepMob(f,dt,home.x,home.z,Math.hypot(dx,dz)>1?1.6:0);if(atDoor)f.enter=1;const t=f.enter?[home.x,home.z]:home.door;return stepMob(f,dt,t[0],t[1],2)}
+    if(isNight()){if(inside){const q=spotOf(f.v);return stepMob(f,dt,q[0],q[1],Math.hypot(q[0]-b.x,q[1]-b.z)>.4?1.6:0)}if(atDoor)f.enter=1;const t=f.enter?[home.x,home.z]:home.door;return stepMob(f,dt,t[0],t[1],2)}
     f.enter=0;if(inside)return stepMob(f,dt,home.door[0],home.door[1],1.5)}
-  if(f.rest<=0){const pen=PENS[f.pen],c=home?[home.door[0],home.door[1]]:pen?[pen.x,pen.z]:[b.x,b.z],a=Math.random()*6.28,r=pen?Math.random()*2.6:3+Math.random()*(home?8:9);f.goal=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];f.rest=4+Math.random()*7}
+  if(f.rest<=0){const pen=PENS[f.pen],c=home?[home.door[0],home.door[1]]:pen?[pen.x,pen.z]:[b.x,b.z],a=Math.random()*6.28,r=pen?Math.random()*2.6:3+Math.random()*(home?10:9);f.goal=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];f.rest=4+Math.random()*7}
   const go=f.goal&&Math.hypot(f.goal[0]-b.x,f.goal[1]-b.z)>.7;stepMob(f,dt,go?f.goal[0]:0,go?f.goal[1]:0,go?1.4:0);
 }
 let spawnA=0,mobSend=0;
@@ -773,8 +776,8 @@ function mobTick(dt){
       if(k)spawnMob(k[Math.random()*k.length|0],0,q[0],q[1],q[2])}
     PENS.forEach((q,i)=>{if(performance.now()<q.wait||nearest(q,all).d>70)return;const n=foes.filter(f=>f.pen===i).length;if(n>=3){q.full=true;return}if(q.full){q.full=false;q.wait=performance.now()+90000;return}
       const f=spawnMob(q.kind,0,q.x+n*1.6-1.6,q.y,q.z);f.pen=i});
-    HOMES.forEach((h,i)=>{if(h.mob&&!foes.includes(h.mob))h.mob=null;if(h.mob||performance.now()<h.wait||nearest(h,all).d>70)return;
-      let y=h.y;for(let n=0;n<6&&hits(h.x,y,h.z);n++)y++;h.mob=spawnMob('villager',i,h.x,y,h.z)})}
+    HOMES.forEach((h,i)=>{if(nearest(h,all).d>80)return;for(let n=0;n<family(h);n++){if(h.mobs[n]&&!foes.includes(h.mobs[n]))h.mobs[n]=null;if(h.mobs[n]||performance.now()<(h.wait[n]||0))continue;
+      const v=i+n*HOMES.length,q=spotOf(v);let y=h.y;for(let k=0;k<6&&hits(q[0],y,q[1]);k++)y++;h.mobs[n]=spawnMob('villager',v,q[0],y,q[1])}})}
   for(const f of foes.slice()){
     const {d,p}=nearest(f.body,all),b=f.body;
     if(b.y<-3||d>95){dropMob(f);continue}
@@ -794,7 +797,7 @@ const LINES=['Nice day for fishing.','Mind the gloomlings after dark!','I built 
 const TRADES={mid:[[10,5,9,2],[2,8,3,3],[1,8,4,6],[3,3,9,4],[7,6,10,6]],poor:[[1,8,23,8],[0,10,10,6],[10,4,24,2],[6,8,7,8],[7,6,10,6]],rich:[[3,8,9,12],[3,5,17,8],[3,4,22,16],[3,10,14,12]]};
 function talk(f){
   if(f.mob!=='villager'){say('The '+f.mob+' looks at you.');return}
-  const deals=TRADES[(HOMES[f.v]||{}).cls]||TRADES.mid,[a,n,b,m]=deals[f.v%deals.length],offer=n+' '+TYPES[a][0]+' for '+m+' '+TYPES[b][0];
+  const deals=TRADES[homeOf(f.v).cls],[a,n,b,m]=deals[f.v%deals.length],offer=n+' '+TYPES[a][0]+' for '+m+' '+TYPES[b][0];
   if(f.ask>performance.now()){f.ask=0;if(inv[a]<n)return say('Villager: Come back when you have '+n+' '+TYPES[a][0]+'.');inv[a]-=n;inv[b]+=m;hud();noise(.1,1500,.25);return say('Villager: Deal! You traded '+offer+'.')}
   f.ask=performance.now()+6000;say('Villager: '+LINES[f.v%LINES.length]+' I will trade you '+offer+'. Right-click again to accept.');
 }
