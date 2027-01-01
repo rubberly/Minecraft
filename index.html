@@ -35,6 +35,7 @@ button:hover{background:#7d88be}
 #items button{position:relative;aspect-ratio:1;padding:0;box-shadow:none;background:#8b8b8b;border:3px solid;border-color:#373737 #fff #fff #373737}#items button:hover{background:#b5b9d6}#items button[aria-pressed=true]{outline:3px solid #fff;z-index:1}#items img{width:88%;height:88%}#items span{position:absolute;right:2px;bottom:0}#items .none{opacity:.45}
 #lookp>div{max-width:620px}#lookbody{display:flex;gap:14px;flex-wrap:wrap}#face{width:200px;height:300px;background:#7fa9e8;border:3px solid;border-color:#373737 #fff #fff #373737;cursor:grab}#parts{flex:1;min-width:260px}#parts div{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 9px}#parts b{font-size:13px}#parts button{min-height:32px;min-width:32px;padding:0 7px;font-size:12px}#parts button[aria-pressed=true]{outline:3px solid #fff;box-shadow:0 0 0 6px #222}
 #cheatp>div{width:min(420px,94vw);text-align:center}#cheatp button{margin:4px}
+#counted{display:block;font-size:10px;font-weight:400;opacity:.75}
 #recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:6px}#recipes button{display:flex;align-items:center;gap:8px;text-align:left;padding:7px 10px;min-height:52px;line-height:1.25;background:#5f7f4a}#recipes button[disabled]{background:#8b8b8b;color:#ddd;cursor:default}#recipes img{width:36px;height:36px}#recipes small{display:block;font-weight:400}#bagmsg{min-height:18px}
 #namebox{display:block;margin-bottom:6px}#mp #name{width:150px;height:34px}
 #saved{opacity:0;transition:opacity .6s;color:#b9ffb0;font-weight:400}
@@ -43,7 +44,7 @@ button:hover{background:#7d88be}
 </head>
 <body>
 <div id="game"><div id="hud"><b id="stats"></b> <span id="saved"></span><div id="tip">Building the islands…</div></div><div id="aim"></div>
-<div id="mp"><label id="namebox">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="lookb">My look</button> <button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="leave" hidden>Leave room</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div></div>
+<div id="mp"><label id="namebox">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="host">Host game</button> <input id="code" placeholder="Room code" maxlength="8" aria-label="Room code"> <button id="join">Join</button><button id="lookb">My look</button> <button id="bagb">Bag (E)</button> <button id="fresh">New world</button> <button id="leave" hidden>Leave room</button> <button id="pvp" hidden>Friendly fire: off</button><div id="net">Play with friends</div><small id="counted">Players are counted. Names are not sent.</small></div>
 <canvas id="mini" width="132" height="132" role="button" aria-label="Open the map"></canvas><div id="mapbox" hidden><div>World map · M to close</div><canvas id="map" width="900" height="900"></canvas></div><div id="scope" hidden></div><div id="bag" class="panel" hidden><div role="dialog" aria-label="Bag and crafting"><button id="bagx" style="float:right">Close (E)</button><h2>Bag</h2><p>Click something to put it in the selected hotbar slot.</p><div id="items"></div><button id="cheatoff" hidden>Turn off cheat</button><h2>Crafting</h2><p id="bagmsg"></p><div id="recipes"></div></div></div><div id="lookp" class="panel" hidden><div role="dialog" aria-label="My look"><button id="lookx" style="float:right">Done</button><h2>My look</h2><p>Friends see you like this.</p><div id="lookbody"><canvas id="face" width="200" height="300"></canvas><div id="parts"></div></div><button id="dice">Surprise me</button></div></div>
 <div id="cheatp" class="panel" hidden><div role="dialog" aria-label="Turn on cheat"><h2>Turn on cheat?</h2><p>You found the secret! The cheat gives you infinite blocks of everything, and you can spawn infinite villagers. You can turn it off again in your bag.</p><button id="cheaty">Turn on cheat</button><button id="cheatn">No thanks</button></div></div><div id="zzz"></div>
 <div id="bar"><div id="held"></div>
@@ -1216,6 +1217,19 @@ cv.onpointerdown=e=>{if(locked())return;
 cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>25&&mining)stopMining();P.yaw-=dx*.006;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dy*.005));drag=[e.clientX,e.clientY]};
 cv.onpointerup=e=>{drag=null;if(moved<6&&e.pointerType==='mouse'&&e.button===2)place();stopMining()};
 cv.onpointercancel=()=>{drag=null;stopMining()};
+
+// ---------- player count: while the owner has the admin page open, tell it that someone is playing (never a name, room code or anything typed) ----------
+{ const DESK='shardisles-desk-7f3k9q2m',began=Date.now();let line=null,desk=null,tried=0;
+  const report=()=>{if(desk&&desk.open)desk.send({t:'here',mode:hosting?'host':guest&&conns.length?'guest':'solo',friends:hosting?conns.length:0,isle:isleNow,secs:Math.round((Date.now()-began)/1000),away:document.hidden})};
+  const call=()=>{
+    if(!window.Peer||desk&&desk.open)return;
+    if(!line||line.destroyed){line=new Peer();line.on('open',call);line.on('error',()=>{});return}
+    if(line.disconnected){line.reconnect();return}
+    if(!line.open||Date.now()-tried<9000)return;tried=Date.now();if(desk)desk.close();
+    const c=desk=line.connect(DESK,{reliable:true});c.on('open',report);c.on('close',()=>{if(desk===c)desk=null});c.on('error',()=>{})};
+  setTimeout(call,4000);setInterval(()=>{call();report()},5000);document.addEventListener('visibilitychange',report);
+  addEventListener('pagehide',()=>{if(line)line.destroy()});
+}
 
 let last=performance.now();
 function frame(now){
